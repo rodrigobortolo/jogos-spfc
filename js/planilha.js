@@ -121,6 +121,9 @@ function juntar(listas) {
   });
   const jogos = [...porDia.values()].map(x => x.j).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
   unificarTimes(jogos);
+  // Identificador de cada jogo: data + ordem no dia (1936-01-25-1). É ele que a nuvem usa para saber qual jogo foi editado.
+  const noDia = {};
+  for (const j of jogos) { noDia[j.d] = (noDia[j.d] || 0) + 1; j.id = j.d + '-' + noDia[j.d]; }
   return jogos;
 }
 
@@ -156,6 +159,34 @@ function lerPasta(XLSX, wb) {
   return wb.SheetNames.map(n => lerAba(XLSX.utils.sheet_to_json(wb.Sheets[n], {header: 1, defval: null, raw: true})));
 }
 
-const api = {lerAba, lerPasta, juntar, APELIDOS, NAO_JUNTAR};
+// Jogos -> linhas de planilha (o mesmo formato que lerAba lê de volta)
+const MAX_GOLS = 8;
+function paraLinhas(jogos) {
+  const vazio = n => Array(n).fill('');
+  const cab = ['Data', 'Competição', 'Estádio', 'Cidade', '', 'São Paulo', 'Placar', '', '', 'Adversário',
+    'Gols', ...vazio(MAX_GOLS - 1), 'Técnico', 'Gols sofridos', ...vazio(MAX_GOLS - 1), 'Goleiro'];
+  const gols = l => [...l.slice(0, MAX_GOLS - 1), l.slice(MAX_GOLS - 1).join(', '), ...vazio(MAX_GOLS)].slice(0, MAX_GOLS);
+  const linhas = jogos.map(j => {
+    const [a, m, d] = j.d.split('-');
+    // Data como número de série do Excel (dias desde 30/12/1899), sem confusão de fuso horário
+    return [(Date.UTC(+a, m - 1, +d) - Date.UTC(1899, 11, 30)) / 864e5, j.c, j.e, j.l, j.m, 'São Paulo',
+      j.gp === null ? '' : j.pp !== null ? `${j.gp}(${j.pp})` : j.gp, 'x',
+      j.gc === null ? '' : j.pc !== null ? `(${j.pc})${j.gc}` : j.gc,
+      j.a, ...gols(j.g), j.t, ...gols(j.s), j.k];
+  });
+  return [cab, ...linhas];
+}
+
+// Monta o arquivo .xlsx (SheetJS) com as datas formatadas
+function pastaExcel(XLSX, jogos) {
+  const ws = XLSX.utils.aoa_to_sheet(paraLinhas(jogos));
+  for (let r = 1; r <= jogos.length; r++) { const c = ws['A' + (r + 1)]; if (c) c.z = 'dd/mm/yyyy'; }
+  ws['!cols'] = [{wch: 11}, {wch: 34}, {wch: 22}, {wch: 20}, {wch: 3}, {wch: 10}, {wch: 6}, {wch: 2}, {wch: 6}, {wch: 24}];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Todos os jogos');
+  return wb;
+}
+
+const api = {lerAba, lerPasta, juntar, paraLinhas, pastaExcel, APELIDOS, NAO_JUNTAR};
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else raiz.Planilha = api;
 })(this);

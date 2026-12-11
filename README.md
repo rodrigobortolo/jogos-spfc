@@ -11,20 +11,56 @@ Projeto de estudo.
 ## Estrutura
 
 ```
-index.html          estrutura e aparência da página
-js/planilha.js      lê as planilhas (descobre as colunas pela linha de títulos) e junta os jogos
+index.html          estrutura e aparência da página (inclui o formulário do jogo)
+js/config.js        endereço e chave pública da nuvem (Supabase) e o e-mail do dono
+js/planilha.js      lê as planilhas (descobre as colunas pela linha de títulos), junta os jogos e exporta para Excel
+js/banco.js         onde os jogos ficam: nuvem (Supabase) ou só no navegador
 js/app.js           a tela: temporadas, jogos, artilheiros e técnicos
-dados/jogos.js      os jogos já convertidos (gerado pelo gerar-dados.js, não edite à mão)
+js/editar.js        inserir, editar e apagar (com Desfazer), entrar, importar e exportar
+dados/jogos.js      os jogos convertidos das planilhas (gerado pelo gerar-dados.js, não edite à mão)
+supabase/jogos.sql  tabela e regras de segurança da nuvem
 escudos/            logos dos times (opcional)
 gerar-dados.js      converte as planilhas em dados/jogos.js
 ```
 
-## Atualizar os jogos
+Os arquivos de `js/` são carregados **em ordem** (veja o fim do `index.html`).
 
-**Jeito 1 – pelo site:** no fim da página, botão **📂 Carregar planilhas**. Dá para escolher várias de uma vez
-(a histórica e a da temporada atual). Fica salvo só no navegador que você usou.
+## Nuvem (Supabase) – para editar pelo celular e pelo computador
 
-**Jeito 2 – para todo mundo:** gere de novo o `dados/jogos.js` (precisa do Node.js):
+Pode usar o **mesmo projeto da estante**: a tabela dos jogos é outra (`jogos_spfc`).
+
+1. **SQL Editor** → cole o conteúdo de `supabase/jogos.sql` → troque `SEU-EMAIL@exemplo.com` pelo seu e-mail
+   (aparece 2 vezes) → **Run**.
+2. **Authentication → URL Configuration → Redirect URLs** → **Add URL** →
+   `https://rodrigobortolo.github.io/jogos-spfc/`. Não mexa no *Site URL* (é o da estante).
+3. Em `js/config.js`, preencha `url` e `chave` (os mesmos do `js/00-config.js` da estante) e `dono` (seu e-mail).
+4. Suba os arquivos para o GitHub, abra o site, clique em **☁️ Entrar** (no fim da página) e abra o link
+   que chega no e-mail **no mesmo aparelho**.
+5. Aparece a faixa **"A nuvem ainda está vazia"** → **Enviar para a nuvem**. Pronto: a partir daí os jogos vêm
+   da nuvem, e o `dados/jogos.js` só é usado se a nuvem estiver fora do ar.
+
+Todo mundo vê os jogos; só a conta com o e-mail do `jogos.sql` consegue inserir, editar e apagar
+(quem garante isso são as regras do Supabase, não o site).
+
+Sem a nuvem configurada, o site funciona igual, mas as alterações ficam só no navegador onde foram feitas.
+
+## Inserir, editar e apagar
+
+- **＋ Novo jogo** (ao lado dos filtros) ou **✏️ Editar** dentro de cada jogo aberto.
+- Gols: um por linha. `Calleri (2)` = dois gols; `Fulano ©` = gol contra a favor.
+- Pênaltis: abra "Decidido nos pênaltis" e preencha os dois lados.
+- Depois de salvar ou apagar aparece **Desfazer** por alguns segundos.
+
+## Excel
+
+- **⬇️ Exportar para Excel**: baixa todos os jogos numa planilha no mesmo formato que o site lê de volta
+  (bom como cópia de segurança).
+- **📂 Importar planilhas**: lê uma ou várias planilhas e envia para a nuvem (ou para o navegador).
+  Jogos do mesmo dia que já existem são substituídos pelos da planilha.
+
+## Atualizar o dados/jogos.js (opcional)
+
+Com a nuvem funcionando não é preciso. Se quiser regerar a partir das planilhas (precisa do Node.js):
 
 ```
 npm install xlsx

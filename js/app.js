@@ -1,8 +1,7 @@
 // Tela do site: temporadas, lista de jogos, artilheiros e técnicos.
-// Os jogos vêm de dados/jogos.js (window.JOGOS), gerado por gerar-dados.js,
-// ou das planilhas escolhidas no botão "Carregar planilhas".
+// Os jogos vêm do js/banco.js (nuvem ou dados/jogos.js). Editar, importar e exportar ficam no js/editar.js.
 {
-const CHAVE = 'spfc-jogos-v4';
+const CHAVE = 'spfc-jogos-v5';
 const PASTA_ESCUDOS = 'escudos/';
 const EXTENSOES = ['png', 'svg', 'webp'];
 
@@ -65,9 +64,9 @@ function gol(s){
 // Prepara os jogos para a tela
 let jogos = [], anos = [], porAno = {};
 function preparar(lista){
-  jogos = lista.map((j, i) => {
+  jogos = lista.map(j => {
     const res = j.gp === null || j.gc === null ? 'S' : j.gp > j.gc ? 'V' : j.gp < j.gc ? 'D' : 'E';
-    const o = {...j, id:'j' + i, ano:+j.d.slice(0,4), mes:+j.d.slice(5,7) - 1, res, cb:compBase(j.c), adv:time(j.a),
+    const o = {...j, dom:'j-' + j.id, ano:+j.d.slice(0,4), mes:+j.d.slice(5,7) - 1, res, cb:compBase(j.c), adv:time(j.a),
       golsSP:j.g.map(gol), golsAdv:j.s.map(gol)};
     o.busca = semAcento([j.a, j.e, j.l, j.c, j.t, j.k, ...j.g, ...j.s].join(' '));
     return o;
@@ -131,6 +130,7 @@ $('anos').addEventListener('click', e => {
 function limparBusca(){ est.busca = ''; $('busca').value = ''; est.mostrar = LIMITE_BUSCA; salvarTela(); }
 
 // ---------- Aba Jogos ----------
+// Sem logo na pasta: escudo desenhado com as cores do time e a sigla
 const circulo = t => `<span class="esc" style="background:linear-gradient(135deg,${t.c1} 50%,${t.c2} 50%)" aria-hidden="true">${esc(t.sigla)}</span>`;
 const semImagem = new Set();
 const escudo = t => semImagem.has(t.arq) ? circulo(t)
@@ -146,14 +146,19 @@ document.addEventListener('error', e => {
   img.replaceWith(tmp.firstChild);
 }, true);
 
-const nomeTime = (t, sp) => `<span class="nome${sp ? ' sp' : ''}">${esc(t.curto)}${t.uf ? `<small>${t.uf}</small>` : ''}${t.band ? ' ' + esc(t.band) : ''}</span>`;
+const nomeTime = (t, casa) => `<span class="nome${casa ? ' casa' : ''}">${esc(t.curto)}${t.uf || t.band ? `<small>${esc(t.uf || t.band)}</small>` : ''}</span>`;
 const NOME_RES = {V:'Vitória',E:'Empate',D:'Derrota',S:'Sem placar'};
 
-function listaGols(gols, total){
+// Autores dos gols de um lado. Mandante: "Calleri ⚽"; visitante: "⚽ Calleri" (espelhado)
+function listaGols(gols, total, lado){
   const soma = gols.reduce((s,g) => s + g.qtd, 0);
-  if (!gols.length) return total ? `<span class="nada">${total} gol${total > 1 ? 's' : ''}, autor${total > 1 ? 'es' : ''} não informado${total > 1 ? 's' : ''}</span>` : '<span class="nada">—</span>';
-  return '<ul>' + gols.map(g => `<li>${esc(g.nome)}${g.gc ? ' <span class="gc">(GC)</span>' : ''}<span class="bola" aria-label="${g.qtd} gol${g.qtd > 1 ? 's' : ''}">${g.qtd > 3 ? '⚽×' + g.qtd : '⚽'.repeat(g.qtd)}</span></li>`).join('')
-    + (total > soma ? `<li class="falta">+${total - soma} sem autor</li>` : '') + '</ul>';
+  if (!gols.length) return `<ul class="${lado}">${total ? `<li class="nada">${total} gol${total > 1 ? 's' : ''} sem autor</li>` : ''}</ul>`;
+  const bola = q => `<span class="bola" aria-label="${q} gol${q > 1 ? 's' : ''}">${q > 3 ? '⚽×' + q : '⚽'.repeat(q)}</span>`;
+  const itens = gols.map(g => {
+    const nome = esc(g.nome) + (g.gc ? ' <span class="gc">(GC)</span>' : '');
+    return `<li>${lado === 'casa' ? nome + bola(g.qtd) : bola(g.qtd) + nome}</li>`;
+  }).join('');
+  return `<ul class="${lado}">${itens}${total > soma ? `<li class="falta">+${total - soma} sem autor</li>` : ''}</ul>`;
 }
 
 function cartao(j){
@@ -163,27 +168,28 @@ function cartao(j){
   const [la, lb] = fora ? [j.golsAdv, j.golsSP] : [j.golsSP, j.golsAdv];
   const [pa, pb] = fora ? [j.pc, j.pp] : [j.pp, j.pc];
   const dt = new Date(j.ano, j.mes, +j.d.slice(8,10));
-  const pen = pa !== null && pb !== null ? `<small>pênaltis ${pa}–${pb}</small>` : '';
-  const placar = j.res === 'S' ? '<div class="placar vazio">sem placar</div>' : `<div class="placar">${ga} – ${gb}${pen}</div>`;
+  const pen = pa !== null && pb !== null ? `<small>pênaltis ${pa} × ${pb}</small>` : '';
+  const placar = j.res === 'S' ? '<div class="placar vazio">sem placar</div>' : `<div class="placar">${ga}<i>×</i>${gb}${pen}</div>`;
   const local = [j.e, j.l].filter(Boolean).join(' · ');
-  return `<details class="jogo ${j.res}" id="${j.id}">
+  return `<details class="jogo ${j.res}" id="${esc(j.dom)}" data-id="${esc(j.id)}">
   <summary>
     <div class="meta"><span>${j.e ? `<b>${esc(j.e)}</b> · ` : ''}${DIAS[dt.getDay()]}, ${dataBR(j.d)}</span>
-      <span class="dir"><span class="chip" style="background:${corComp(j.c)}" title="${esc(j.c)}">${esc(j.c)}</span><span class="rb ${j.res}" title="${NOME_RES[j.res]}" aria-label="${NOME_RES[j.res]}">${j.res === 'S' ? '?' : j.res}</span></span></div>
+      <span class="dir"><span class="comp" title="${esc(j.c)}"><span class="cor" style="background:${corComp(j.c)}"></span><span class="txt">${esc(j.c)}</span></span><span class="rb ${j.res}" title="${NOME_RES[j.res]}" aria-label="${NOME_RES[j.res]}">${j.res === 'S' ? '?' : j.res}</span></span></div>
     <div class="linha">
-      <div class="time casa">${nomeTime(A, A === SP)}${escudo(A)}</div>
+      <div class="time casa">${nomeTime(A, true)}${escudo(A)}</div>
       ${placar}
-      <div class="time">${escudo(B)}${nomeTime(B, B === SP)}</div>
+      <div class="time">${escudo(B)}${nomeTime(B, false)}</div>
     </div>
     <span class="seta" aria-hidden="true">▾</span>
   </summary>
-  <div class="gols">
-    <div class="casa">${listaGols(la, ga)}</div><div class="meio"></div><div>${listaGols(lb, gb)}</div>
-  </div>
-  <div class="extra">
-    ${j.t ? `<span>Técnico: <b>${esc(j.t)}</b></span>` : ''}${j.k ? `<span>Goleiro: <b>${esc(j.k)}</b></span>` : ''}
-    ${j.m ? `<span>${j.m === 'C' ? 'Em casa' : 'Fora'}</span>` : ''}${local ? `<span>${esc(local)}</span>` : ''}
-  </div>
+  <div class="gols">${listaGols(la, ga, 'casa')}${listaGols(lb, gb, 'fora')}</div>
+  <div class="extra">${[
+    j.t && `<span>Técnico: <b>${esc(j.t)}</b></span>`,
+    j.k && `<span>Goleiro: <b>${esc(j.k)}</b></span>`,
+    j.m && `<span>${j.m === 'C' ? 'Em casa' : 'Fora'}</span>`,
+    local && `<span>${esc(local)}</span>`,
+    Banco.podeEditar() && `<button class="bt-ed" data-editar="${esc(j.id)}">✏️ Editar</button>`
+  ].filter(Boolean).join('')}</div>
 </details>`;
 }
 
@@ -281,7 +287,7 @@ function atualizarCompeticoes(lista){
 }
 
 function desenhar(){
-  if (!jogos.length) { $('lista').innerHTML = '<p class="vazio-lista">Nenhum jogo carregado. Use o botão “Carregar planilhas” no fim da página.</p>'; return; }
+  if (!jogos.length) { $('lista').innerHTML = '<p class="vazio-lista">Nenhum jogo carregado. Use o botão “Importar planilhas” no fim da página.</p>'; window.Editar?.atualizarRodape(); return; }
   if (!porAno[est.ano]) est.ano = anos.at(-1);
   const b = base();
   atualizarCompeticoes(b);
@@ -294,12 +300,14 @@ function desenhar(){
   $('resumo').innerHTML = [[c.J,'jogos'],[c.V,'vitórias'],[c.E,'empates'],[c.D,'derrotas'],[`${c.GP.toLocaleString('pt-BR')}–${c.GC.toLocaleString('pt-BR')}`,'gols'],[c.ap + '%','aproveitamento']]
     .map(([n,l]) => `<div><span class="num">${typeof n === 'number' ? n.toLocaleString('pt-BR') : n}</span><small>${l}</small></div>`).join('');
   const cor = {V:'var(--v)',E:'#8b8580',D:'var(--red)',S:'#444'};
-  $('forma').innerHTML = tudo ? '' : vis.map(j => `<a href="#jogos" data-id="${j.id}" style="background:${cor[j.res]}" title="${dataBR(j.d)} · ${esc(j.adv.curto)} ${j.res === 'S' ? '(sem placar)' : j.gp + '–' + j.gc}"></a>`).join('');
+  $('forma').innerHTML = tudo ? '' : vis.map(j => `<a href="#jogos" data-id="${esc(j.dom)}" style="background:${cor[j.res]}" title="${dataBR(j.d)} · ${esc(j.adv.curto)} ${j.res === 'S' ? '(sem placar)' : j.gp + '–' + j.gc}"></a>`).join('');
 
   for (const a of document.querySelectorAll('.abas a')) {
     if (a.getAttribute('href') === '#' + est.visao) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
   }
   for (const el of document.querySelectorAll('.so-jogos')) el.hidden = est.visao !== 'jogos';
+  $('novo').hidden = est.visao !== 'jogos' || !Banco.podeEditar();
+  window.Editar?.atualizarRodape();
   for (const el of document.querySelectorAll('.so-stats')) el.hidden = est.visao === 'jogos';
   for (const x of $('escopo').children) x.setAttribute('aria-pressed', x.dataset.v === est.escopo);
   $('ordem').textContent = est.recentes ? '↓ Mais recentes' : '↑ Mais antigos';
@@ -353,43 +361,26 @@ $('forma').addEventListener('click', e => {
   if (d) { d.open = true; d.scrollIntoView({behavior:'smooth', block:'start'}); }
 });
 
-// ---------- Carregar planilhas no navegador ----------
-const aviso = m => $('aviso').textContent = m;
-function sheetJS(){
-  return window.XLSX ? Promise.resolve() : new Promise((ok, erro) => {
-    const s = document.createElement('script');
-    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
-    s.onload = ok; s.onerror = () => erro(new Error('não consegui carregar o leitor de planilhas'));
-    document.head.appendChild(s);
-  });
-}
-$('arq').addEventListener('change', async e => {
-  const arquivos = [...e.target.files]; if (!arquivos.length) return;
-  try {
-    aviso('Lendo ' + arquivos.map(f => f.name).join(', ') + '…');
-    await sheetJS();
-    const listas = [];
-    for (const f of arquivos) listas.push(...Planilha.lerPasta(XLSX, XLSX.read(await f.arrayBuffer())));
-    const lista = Planilha.juntar(listas);
-    if (!lista.length) throw new Error('não achei jogos (falta a linha de títulos com "Data", "São Paulo" e "Adversário")');
-    preparar(lista); est.ano = anos.at(-1); desenhar();
-    $('original').hidden = !window.JOGOS;
-    try { localStorage.setItem(CHAVE, JSON.stringify(lista)); } catch { aviso('Carregado, mas grande demais para ficar salvo neste navegador.'); }
-    aviso(`✔ ${lista.length} jogos carregados (${anos[0]}–${anos.at(-1)}).`);
-  } catch (err) { aviso('Erro: ' + err.message); }
-  e.target.value = '';
-});
-$('original').addEventListener('click', () => {
-  try { localStorage.removeItem(CHAVE); } catch {}
-  preparar(window.JOGOS || []); est.ano = anos.at(-1); $('original').hidden = true; desenhar(); aviso('Voltou aos dados do site.');
-});
+// ---------- Ligação com o resto do site ----------
+window.App = {
+  desenhar,
+  // Recarrega a lista vinda do banco e redesenha, mantendo a temporada escolhida
+  recarregar() { preparar(Banco.lista); desenhar(); },
+  irPara(jogo) {
+    est.ano = +jogo.d.slice(0,4); limparBusca();
+    if (est.visao !== 'jogos') { history.replaceState(null, '', '#jogos'); est.visao = 'jogos'; }
+    desenhar();
+    const d = $('j-' + jogo.id);
+    if (d) { d.open = true; d.scrollIntoView({behavior:'smooth', block:'center'}); }
+  },
+  nomes() {
+    const conta = campo => { const c = {}; for (const j of jogos) for (const v of [].concat(campo(j))) if (v) c[v] = (c[v] || 0) + 1; return Object.keys(c).sort((a,b) => c[b] - c[a]); };
+    return {times: conta(j => j.a), comps: conta(j => j.c), tecnicos: conta(j => j.t), estadios: conta(j => j.e), locais: conta(j => j.l),
+      jogadores: conta(j => j.g.map(s => gol(s).nome)), goleiros: conta(j => j.k)};
+  }
+};
 
 // ---------- Início ----------
-let salvos = null;
-try { salvos = JSON.parse(localStorage.getItem(CHAVE)); } catch {}
-preparar(salvos?.length ? salvos : (window.JOGOS || []));
-$('original').hidden = !(salvos?.length && window.JOGOS);
-if (!est.ano) est.ano = anos.at(-1);
 est.visao = VISOES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'jogos';
-desenhar();
+Banco.iniciar(() => App.recarregar());
 }
