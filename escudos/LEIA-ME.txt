@@ -1,0 +1,2 @@
+Coloque aqui os logos dos times: nome em minúsculas, sem acento, com hífen (ex.: sao-paulo.png, guarani-sp.png).
+Aceita .png, .svg ou .webp. A lista completa de nomes está no arquivo nomes-dos-arquivos.txt.

@@ -1,0 +1,395 @@
+// Tela do site: temporadas, lista de jogos, artilheiros e técnicos.
+// Os jogos vêm de dados/jogos.js (window.JOGOS), gerado por gerar-dados.js,
+// ou das planilhas escolhidas no botão "Carregar planilhas".
+{
+const CHAVE = 'spfc-jogos-v4';
+const PASTA_ESCUDOS = 'escudos/';
+const EXTENSOES = ['png', 'svg', 'webp'];
+
+// Cores (círculo no lugar do escudo) de alguns times; os outros ficam cinza
+const CORES = {
+  'São Paulo':['#d7141a','#111'],'Corinthians':['#111','#888'],'Palmeiras':['#006437','#0b8a4e'],'Santos':['#111','#9a9a9a'],
+  'Portuguesa':['#d7141a','#0a7a3b'],'Flamengo':['#c8102e','#111'],'Fluminense':['#7a1f3d','#0b6b3a'],'Vasco da Gama':['#111','#9a9a9a'],
+  'Botafogo-RJ':['#111','#9a9a9a'],'Grêmio':['#0d80bf','#111'],'Internacional-RS':['#c8102e','#e05a5a'],'Cruzeiro':['#1a3c9e','#4b6fd6'],
+  'Atlético-MG':['#111','#9a9a9a'],'Atlético-PR':['#c8102e','#111'],'Guarani-SP':['#0b7a3b','#fff'],'Ponte Preta':['#111','#9a9a9a'],
+  'Bahia':['#1a5fb4','#d7141a'],'Coritiba':['#00544e','#9a9a9a'],'Mirassol':['#f2c200','#0a7a3b'],'Juventus':['#7a1f3d','#fff'],
+  'Red Bull Bragantino':['#d7141a','#13294b'],'Palestra Itália':['#006437','#d7141a'],'Boca Juniors':['#123c8c','#f2c200']
+};
+const BANDEIRA = {URU:'🇺🇾',CHI:'🇨🇱',COL:'🇨🇴',BOL:'🇧🇴',ARG:'🇦🇷',PAR:'🇵🇾',PER:'🇵🇪',EQU:'🇪🇨',VEN:'🇻🇪',MEX:'🇲🇽',
+  POR:'🇵🇹',ESP:'🇪🇸',ITA:'🇮🇹',FRA:'🇫🇷',ALE:'🇩🇪',ING:'🇬🇧',HOL:'🇳🇱',JAP:'🇯🇵',EUA:'🇺🇸',USA:'🇺🇸',CHN:'🇨🇳',ARA:'🇸🇦',
+  EGI:'🇪🇬',MAR:'🇲🇦',SUI:'🇨🇭',BEL:'🇧🇪',AUT:'🇦🇹',HUN:'🇭🇺',TCH:'🇨🇿',IUG:'🇷🇸',URS:'🇷🇺',RUS:'🇷🇺',GRE:'🇬🇷',TUR:'🇹🇷',
+  COS:'🇨🇷',GUA:'🇬🇹',HON:'🇭🇳',ANG:'🇦🇴',NIG:'🇳🇬',CAM:'🇨🇲',AUS:'🇦🇺',COR:'🇰🇷',ISR:'🇮🇱',ESC:'🏴',IRL:'🇮🇪',SUE:'🇸🇪',DIN:'🇩🇰'};
+// Cor de cada competição (chip e barras)
+const COMPS = [['paulista','#1d4fb8'],['brasileir','#0a7d3b'],['libertadores','#8a6d00'],['copa do brasil','#6a3db8'],
+  ['sul','#c25e00'],['rio-sao paulo','#0d80bf'],['mundial','#b8860b'],['intercontinental','#b8860b'],['amistoso','#8b8580']];
+const DIAS = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const VISOES = ['jogos','artilheiros','tecnicos'];
+const LIMITE_BUSCA = 150;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const semAcento = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const dataBR = iso => iso.slice(8,10) + '/' + iso.slice(5,7) + '/' + iso.slice(0,4);
+const pct = c => c.J ? Math.round((c.V*3 + c.E) / (c.J*3) * 100) : 0;
+const corComp = c => (COMPS.find(([k]) => semAcento(c).includes(k)) || [,'#6b6662'])[1];
+
+// "Brasileiro - 1ª Fase - Grupo B" -> "Brasileiro"; "Copa Do Brasil" -> "Copa do Brasil"
+const nomesComp = {};
+function compBase(c){
+  let s = c.split(/\s+[-–]\s+/)[0].replace(/\(\d{4}\)/,'').replace(/\s+\d+\s*[ºª°]?\s*(turno|fase).*$/i,'').trim();
+  const k = semAcento(s);
+  return nomesComp[k] ??= s.replace(/ Do /g,' do ').replace(/ Da /g,' da ').replace(/ De /g,' de ');
+}
+
+// Time: nome para mostrar, estado ou bandeira, sigla e cores
+const cacheTimes = {};
+function time(nome){
+  if (cacheTimes[nome]) return cacheTimes[nome];
+  let curto = nome, uf = '', band = '';
+  const m = nome.match(/^(.*?)-([A-Z]{2,3})$/);
+  if (m) { curto = m[1]; if (BANDEIRA[m[2]] || m[2].length === 3) band = BANDEIRA[m[2]] || m[2]; else uf = m[2]; }
+  const palavras = semAcento(curto).replace(/[^a-z0-9 ]/g,'').split(' ').filter(p => p.length > 2 || /\d/.test(p));
+  const sigla = (palavras.length > 1 ? palavras.slice(0,3).map(p => p[0]).join('') : (palavras[0] || curto).slice(0,3)).toUpperCase();
+  const cor = CORES[nome] || CORES[curto] || ['#7a7570','#4a4642'];
+  return cacheTimes[nome] = {nome, curto, uf, band, sigla, c1:cor[0], c2:cor[1], arq:semAcento(nome).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')};
+}
+const SP = time('São Paulo');
+
+// "Calleri (2)" -> {nome:"Calleri", qtd:2} ; "Matheuzinho ©" -> gol contra
+function gol(s){
+  const gc = /©|\(gc\)/i.test(s), q = s.match(/\((\d+)\)/);
+  return {nome:s.replace(/©|\(gc\)|\(\d+\)/gi,'').trim(), qtd:q ? +q[1] : 1, gc};
+}
+
+// Prepara os jogos para a tela
+let jogos = [], anos = [], porAno = {};
+function preparar(lista){
+  jogos = lista.map((j, i) => {
+    const res = j.gp === null || j.gc === null ? 'S' : j.gp > j.gc ? 'V' : j.gp < j.gc ? 'D' : 'E';
+    const o = {...j, id:'j' + i, ano:+j.d.slice(0,4), mes:+j.d.slice(5,7) - 1, res, cb:compBase(j.c), adv:time(j.a),
+      golsSP:j.g.map(gol), golsAdv:j.s.map(gol)};
+    o.busca = semAcento([j.a, j.e, j.l, j.c, j.t, j.k, ...j.g, ...j.s].join(' '));
+    return o;
+  });
+  porAno = {};
+  for (const j of jogos) (porAno[j.ano] ??= []).push(j);
+  anos = Object.keys(porAno).map(Number).sort((a,b) => a - b);
+}
+
+function campanha(lista){
+  const c = {J:0,V:0,E:0,D:0,GP:0,GC:0};
+  for (const j of lista) { if (j.res === 'S') continue; c.J++; c[j.res]++; c.GP += j.gp; c.GC += j.gc; }
+  c.ap = pct(c);
+  return c;
+}
+
+// ---------- Estado da tela ----------
+let est = {ano:null, visao:'jogos', escopo:'ano', busca:'', comp:'', mando:'', res:'', recentes:false, mostrar:LIMITE_BUSCA};
+try { Object.assign(est, JSON.parse(localStorage.getItem(CHAVE + '-tela')) || {}); } catch {}
+est.busca = ''; est.mostrar = LIMITE_BUSCA;
+const salvarTela = () => { try { localStorage.setItem(CHAVE + '-tela', JSON.stringify({ano:est.ano, escopo:est.escopo, recentes:est.recentes})); } catch {} };
+
+// Jogos que entram na tela atual
+function base(){
+  if (est.visao === 'jogos') return est.busca ? jogos : (porAno[est.ano] || []);
+  return est.escopo === 'tudo' ? jogos : (porAno[est.ano] || []);
+}
+function passa(j){
+  if (est.comp && j.cb !== est.comp) return false;
+  if (est.visao !== 'jogos') return true;
+  if (est.mando && j.m !== est.mando) return false;
+  if (est.res && j.res !== est.res) return false;
+  if (est.busca) return semAcento(est.busca).split(/\s+/).every(p => j.busca.includes(p));
+  return true;
+}
+
+// ---------- Temporadas ----------
+function desenharTemporadas(){
+  const dec = Math.floor(est.ano / 10) * 10;
+  const decadas = [...new Set(anos.map(a => Math.floor(a / 10) * 10))];
+  $('decadas').innerHTML = decadas.map(d => `<button data-dec="${d}" aria-pressed="${d === dec}">${String(d).slice(2)}'s</button>`).join('');
+  let h = '';
+  for (let a = dec; a < dec + 10; a++) {
+    const tem = porAno[a];
+    if (!tem && (a < anos[0] || a > anos.at(-1))) continue;
+    h += `<button data-ano="${a}" aria-pressed="${a === est.ano && !est.busca}" ${tem ? '' : 'disabled title="Sem jogos na planilha"'}>${a}</button>`;
+  }
+  $('anos').innerHTML = h;
+  $('anos').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest', inline:'center'});
+}
+$('decadas').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const d = +b.dataset.dec;
+  est.ano = anos.filter(a => a >= d && a < d + 10).at(-1);
+  limparBusca(); desenhar();
+});
+$('anos').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  est.ano = +b.dataset.ano; limparBusca(); desenhar();
+});
+function limparBusca(){ est.busca = ''; $('busca').value = ''; est.mostrar = LIMITE_BUSCA; salvarTela(); }
+
+// ---------- Aba Jogos ----------
+const circulo = t => `<span class="esc" style="background:linear-gradient(135deg,${t.c1} 50%,${t.c2} 50%)" aria-hidden="true">${esc(t.sigla)}</span>`;
+const semImagem = new Set();
+const escudo = t => semImagem.has(t.arq) ? circulo(t)
+  : `<img class="esc" alt="" loading="lazy" src="${PASTA_ESCUDOS}${t.arq}.png" data-ext="0" data-time="${esc(t.nome)}">`;
+// Sem arquivo .png, tenta .svg e .webp; sem nenhum, troca pelo círculo com a sigla
+document.addEventListener('error', e => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.classList.contains('esc')) return;
+  const i = +img.dataset.ext + 1;
+  if (i < EXTENSOES.length) { img.dataset.ext = i; img.src = img.src.replace(/\.\w+$/, '.' + EXTENSOES[i]); return; }
+  const t = time(img.dataset.time); semImagem.add(t.arq);
+  const tmp = document.createElement('span'); tmp.innerHTML = circulo(t);
+  img.replaceWith(tmp.firstChild);
+}, true);
+
+const nomeTime = (t, sp) => `<span class="nome${sp ? ' sp' : ''}">${esc(t.curto)}${t.uf ? `<small>${t.uf}</small>` : ''}${t.band ? ' ' + esc(t.band) : ''}</span>`;
+const NOME_RES = {V:'Vitória',E:'Empate',D:'Derrota',S:'Sem placar'};
+
+function listaGols(gols, total){
+  const soma = gols.reduce((s,g) => s + g.qtd, 0);
+  if (!gols.length) return total ? `<span class="nada">${total} gol${total > 1 ? 's' : ''}, autor${total > 1 ? 'es' : ''} não informado${total > 1 ? 's' : ''}</span>` : '<span class="nada">—</span>';
+  return '<ul>' + gols.map(g => `<li>${esc(g.nome)}${g.gc ? ' <span class="gc">(GC)</span>' : ''}<span class="bola" aria-label="${g.qtd} gol${g.qtd > 1 ? 's' : ''}">${g.qtd > 3 ? '⚽×' + g.qtd : '⚽'.repeat(g.qtd)}</span></li>`).join('')
+    + (total > soma ? `<li class="falta">+${total - soma} sem autor</li>` : '') + '</ul>';
+}
+
+function cartao(j){
+  const fora = j.m === 'F';
+  const [A, B] = fora ? [j.adv, SP] : [SP, j.adv];
+  const [ga, gb] = fora ? [j.gc, j.gp] : [j.gp, j.gc];
+  const [la, lb] = fora ? [j.golsAdv, j.golsSP] : [j.golsSP, j.golsAdv];
+  const [pa, pb] = fora ? [j.pc, j.pp] : [j.pp, j.pc];
+  const dt = new Date(j.ano, j.mes, +j.d.slice(8,10));
+  const pen = pa !== null && pb !== null ? `<small>pênaltis ${pa}–${pb}</small>` : '';
+  const placar = j.res === 'S' ? '<div class="placar vazio">sem placar</div>' : `<div class="placar">${ga} – ${gb}${pen}</div>`;
+  const local = [j.e, j.l].filter(Boolean).join(' · ');
+  return `<details class="jogo ${j.res}" id="${j.id}">
+  <summary>
+    <div class="meta"><span>${j.e ? `<b>${esc(j.e)}</b> · ` : ''}${DIAS[dt.getDay()]}, ${dataBR(j.d)}</span>
+      <span class="dir"><span class="chip" style="background:${corComp(j.c)}" title="${esc(j.c)}">${esc(j.c)}</span><span class="rb ${j.res}" title="${NOME_RES[j.res]}" aria-label="${NOME_RES[j.res]}">${j.res === 'S' ? '?' : j.res}</span></span></div>
+    <div class="linha">
+      <div class="time casa">${nomeTime(A, A === SP)}${escudo(A)}</div>
+      ${placar}
+      <div class="time">${escudo(B)}${nomeTime(B, B === SP)}</div>
+    </div>
+    <span class="seta" aria-hidden="true">▾</span>
+  </summary>
+  <div class="gols">
+    <div class="casa">${listaGols(la, ga)}</div><div class="meio"></div><div>${listaGols(lb, gb)}</div>
+  </div>
+  <div class="extra">
+    ${j.t ? `<span>Técnico: <b>${esc(j.t)}</b></span>` : ''}${j.k ? `<span>Goleiro: <b>${esc(j.k)}</b></span>` : ''}
+    ${j.m ? `<span>${j.m === 'C' ? 'Em casa' : 'Fora'}</span>` : ''}${local ? `<span>${esc(local)}</span>` : ''}
+  </div>
+</details>`;
+}
+
+function htmlJogos(vis){
+  if (!vis.length) return '<p class="vazio-lista">Nenhum jogo com esses filtros.</p>';
+  let ord = est.recentes ? [...vis].reverse() : vis;
+  const corte = est.busca && ord.length > est.mostrar;
+  if (corte) ord = ord.slice(0, est.mostrar);
+  const grupos = [];
+  for (const j of ord) {
+    const k = est.busca ? String(j.ano) : MESES[j.mes] + ' ' + j.ano;
+    if (!grupos.length || grupos.at(-1).k !== k) grupos.push({k, js:[]});
+    grupos.at(-1).js.push(j);
+  }
+  return grupos.map(g => {
+    const m = campanha(g.js);
+    return `<h2>${g.k}<small>${g.js.length} jogo${g.js.length > 1 ? 's' : ''} · ${m.V}V ${m.E}E ${m.D}D</small></h2>` + g.js.map(cartao).join('');
+  }).join('') + (corte ? `<button class="bt mais" id="mais">Mostrar mais (${vis.length - est.mostrar} restantes)</button>` : '');
+}
+
+// ---------- Aba Artilheiros ----------
+const LIMITE_RANK = 100;
+let rankTodos = false;
+function htmlArtilheiros(vis){
+  const tab = {}; let contra = 0, total = 0, semAutor = 0;
+  for (const j of vis) {
+    if (j.res === 'S') continue;
+    total += j.gp;
+    let soma = 0;
+    for (const g of j.golsSP) {
+      soma += g.qtd;
+      if (g.gc) { contra += g.qtd; continue; }
+      const a = tab[g.nome] ??= {nome:g.nome, tot:0, jogos:0, comp:{}, de:j.ano, ate:j.ano};
+      a.tot += g.qtd; a.jogos++; a.comp[j.cb] = (a.comp[j.cb] || 0) + g.qtd; a.ate = j.ano;
+    }
+    if (soma < j.gp) semAutor += j.gp - soma;
+  }
+  const lista = Object.values(tab).sort((a,b) => b.tot - a.tot || a.nome.localeCompare(b.nome));
+  if (!lista.length) return '<p class="vazio-lista">Nenhum gol registrado.</p>';
+  const max = lista[0].tot, tudo = est.escopo === 'tudo';
+  const usados = new Set();
+  let pos = 0, ant = null;
+  const mostrados = rankTodos ? lista : lista.slice(0, LIMITE_RANK);
+  const linhas = mostrados.map((a, i) => {
+    if (a.tot !== ant) { pos = i + 1; ant = a.tot; }
+    const partes = Object.entries(a.comp).sort((x,y) => y[1] - x[1]);
+    partes.forEach(([c]) => usados.add(c));
+    const barra = partes.map(([c,n]) => `<i style="width:${n/max*100}%;background:${corComp(c)}" title="${esc(c)}: ${n}"></i>`).join('');
+    const det = partes.slice(0,4).map(([c,n]) => `${esc(c)} ${n}`).join(' · ') + (partes.length > 4 ? ' · …' : '');
+    return `<div class="l"><span class="pos">${pos}º</span><span class="n">${esc(a.nome)}</span><span class="tot">${a.tot}</span>
+      <span class="bar" style="grid-row:2">${barra}</span>
+      <span class="det">${det} · ${a.jogos} jogo${a.jogos > 1 ? 's' : ''} com gol${tudo ? ` · ${a.de === a.ate ? a.de : a.de + '–' + a.ate}` : ''}</span></div>`;
+  }).join('');
+  const notas = [`${total} gols`];
+  if (contra) notas.push(`${contra} contra a favor`);
+  if (semAutor) notas.push(`${semAutor} sem autor informado`);
+  const legenda = [...usados].slice(0, 12).map(c => `<span style="--c:${corComp(c)}">${esc(c)}</span>`).join('');
+  return `<h2>Artilharia ${tudo ? 'de todos os tempos' : est.ano}<small>${notas.join(' · ')}</small></h2>
+    <div class="legenda">${legenda}</div><div class="rank">${linhas}</div>
+    ${lista.length > LIMITE_RANK && !rankTodos ? `<button class="bt mais" id="rank-todos">Ver todos os ${lista.length} artilheiros</button>` : ''}`;
+}
+
+// ---------- Aba Técnicos ----------
+function htmlTecnicos(vis){
+  const grupos = {};
+  for (const j of vis) if (j.t) (grupos[j.t] ??= []).push(j);
+  const nomes = Object.keys(grupos);
+  if (!nomes.length) return '<p class="vazio-lista">Nenhum técnico registrado.</p>';
+  const tudo = est.escopo === 'tudo';
+  // Na temporada: ordem em que comandaram. Na história: quem mais comandou primeiro.
+  nomes.sort(tudo ? (a,b) => grupos[b].length - grupos[a].length : (a,b) => grupos[a][0].d < grupos[b][0].d ? -1 : 1);
+  return `<h2>Técnicos ${tudo ? 'de todos os tempos' : est.ano}<small>${tudo ? 'ordenados por número de jogos' : 'na ordem em que comandaram o time'}</small></h2><div class="tecs">` + nomes.map(t => {
+    const js = grupos[t], c = campanha(js);
+    const w = k => c.J ? c[k] / c.J * 100 : 0;
+    const per = tudo ? ([...new Set([js[0].ano, js.at(-1).ano])].join(' a ')) : `${dataBR(js[0].d).slice(0,5)} a ${dataBR(js.at(-1).d).slice(0,5)}`;
+    const saldo = c.GP - c.GC;
+    return `<article class="tec">
+      <h3>${esc(t)}</h3><div class="per">${per}</div>
+      <div class="ap">${c.ap}% <small>de aproveitamento</small></div>
+      <div class="bar" title="${c.V}V ${c.E}E ${c.D}D"><i style="width:${w('V')}%;background:var(--v)"></i><i style="width:${w('E')}%;background:var(--e)"></i><i style="width:${w('D')}%;background:var(--d)"></i></div>
+      <dl><div><dt>Jogos</dt><dd>${c.J}</dd></div><div><dt>Vitórias</dt><dd>${c.V}</dd></div><div><dt>Empates</dt><dd>${c.E}</dd></div><div><dt>Derrotas</dt><dd>${c.D}</dd></div></dl>
+      <div class="gols-t">Gols ${c.GP} pró, ${c.GC} contra (saldo ${saldo >= 0 ? '+' : ''}${saldo})</div>
+    </article>`;
+  }).join('') + '</div>';
+}
+
+// ---------- Desenho geral ----------
+function atualizarCompeticoes(lista){
+  const cont = {};
+  for (const j of lista) cont[j.cb] = (cont[j.cb] || 0) + 1;
+  const comps = Object.keys(cont).sort((a,b) => cont[b] - cont[a]);
+  if (est.comp && !comps.includes(est.comp)) est.comp = '';
+  $('comp').innerHTML = '<option value="">Todas as competições</option>' + comps.map(c => `<option value="${esc(c)}">${esc(c)} (${cont[c]})</option>`).join('');
+  $('comp').value = est.comp;
+}
+
+function desenhar(){
+  if (!jogos.length) { $('lista').innerHTML = '<p class="vazio-lista">Nenhum jogo carregado. Use o botão “Carregar planilhas” no fim da página.</p>'; return; }
+  if (!porAno[est.ano]) est.ano = anos.at(-1);
+  const b = base();
+  atualizarCompeticoes(b);
+  const vis = b.filter(passa);
+  const c = campanha(vis);
+  const tudo = est.visao === 'jogos' ? !!est.busca : est.escopo === 'tudo';
+  $('sub').textContent = tudo
+    ? (est.busca ? `Busca por “${est.busca}” em ${anos[0]}–${anos.at(-1)} · ${vis.length} jogos` : `Toda a história · ${anos[0]}–${anos.at(-1)} · ${vis.length} jogos`)
+    : `Temporada ${est.ano} · ${vis.length} jogos${est.comp ? ' · ' + est.comp : ''}`;
+  $('resumo').innerHTML = [[c.J,'jogos'],[c.V,'vitórias'],[c.E,'empates'],[c.D,'derrotas'],[`${c.GP.toLocaleString('pt-BR')}–${c.GC.toLocaleString('pt-BR')}`,'gols'],[c.ap + '%','aproveitamento']]
+    .map(([n,l]) => `<div><span class="num">${typeof n === 'number' ? n.toLocaleString('pt-BR') : n}</span><small>${l}</small></div>`).join('');
+  const cor = {V:'var(--v)',E:'#8b8580',D:'var(--red)',S:'#444'};
+  $('forma').innerHTML = tudo ? '' : vis.map(j => `<a href="#jogos" data-id="${j.id}" style="background:${cor[j.res]}" title="${dataBR(j.d)} · ${esc(j.adv.curto)} ${j.res === 'S' ? '(sem placar)' : j.gp + '–' + j.gc}"></a>`).join('');
+
+  for (const a of document.querySelectorAll('.abas a')) {
+    if (a.getAttribute('href') === '#' + est.visao) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+  }
+  for (const el of document.querySelectorAll('.so-jogos')) el.hidden = est.visao !== 'jogos';
+  for (const el of document.querySelectorAll('.so-stats')) el.hidden = est.visao === 'jogos';
+  for (const x of $('escopo').children) x.setAttribute('aria-pressed', x.dataset.v === est.escopo);
+  $('ordem').textContent = est.recentes ? '↓ Mais recentes' : '↑ Mais antigos';
+  desenharTemporadas();
+
+  $('lista').innerHTML = est.visao === 'artilheiros' ? htmlArtilheiros(vis) : est.visao === 'tecnicos' ? htmlTecnicos(vis) : htmlJogos(vis);
+}
+
+function rota(){
+  const h = location.hash.slice(1);
+  est.visao = VISOES.includes(h) ? h : 'jogos';
+  rankTodos = false;
+  desenhar();
+  const topo = $('lista').getBoundingClientRect().top + scrollY - 140;
+  if (scrollY > topo) scrollTo(0, Math.max(0, topo));
+}
+window.addEventListener('hashchange', rota);
+
+// ---------- Eventos ----------
+let espera;
+$('busca').addEventListener('input', e => {
+  clearTimeout(espera);
+  espera = setTimeout(() => { est.busca = e.target.value.trim(); est.mostrar = LIMITE_BUSCA; desenhar(); }, 200);
+});
+$('comp').addEventListener('change', e => { est.comp = e.target.value; desenhar(); });
+for (const id of ['mando','res','escopo']) {
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    est[id] = b.dataset.v;
+    for (const x of e.currentTarget.children) x.setAttribute('aria-pressed', x === b);
+    rankTodos = false; salvarTela(); desenhar();
+  });
+}
+$('ordem').addEventListener('click', () => { est.recentes = !est.recentes; salvarTela(); desenhar(); });
+let abertos = false;
+$('abrir').addEventListener('click', e => {
+  abertos = !abertos;
+  document.querySelectorAll('details.jogo').forEach(d => d.open = abertos);
+  e.target.textContent = abertos ? 'Fechar todos' : 'Abrir todos';
+});
+$('lista').addEventListener('click', e => {
+  if (e.target.id === 'mais') { est.mostrar += LIMITE_BUSCA; desenhar(); }
+  if (e.target.id === 'rank-todos') { rankTodos = true; desenhar(); }
+});
+// Clicar num quadradinho da sequência vai para a aba Jogos e abre o jogo
+$('forma').addEventListener('click', e => {
+  const a = e.target.closest('a'); if (!a) return;
+  e.preventDefault();
+  if (est.visao !== 'jogos') { history.replaceState(null, '', '#jogos'); est.visao = 'jogos'; desenhar(); }
+  const d = $(a.dataset.id);
+  if (d) { d.open = true; d.scrollIntoView({behavior:'smooth', block:'start'}); }
+});
+
+// ---------- Carregar planilhas no navegador ----------
+const aviso = m => $('aviso').textContent = m;
+function sheetJS(){
+  return window.XLSX ? Promise.resolve() : new Promise((ok, erro) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+    s.onload = ok; s.onerror = () => erro(new Error('não consegui carregar o leitor de planilhas'));
+    document.head.appendChild(s);
+  });
+}
+$('arq').addEventListener('change', async e => {
+  const arquivos = [...e.target.files]; if (!arquivos.length) return;
+  try {
+    aviso('Lendo ' + arquivos.map(f => f.name).join(', ') + '…');
+    await sheetJS();
+    const listas = [];
+    for (const f of arquivos) listas.push(...Planilha.lerPasta(XLSX, XLSX.read(await f.arrayBuffer())));
+    const lista = Planilha.juntar(listas);
+    if (!lista.length) throw new Error('não achei jogos (falta a linha de títulos com "Data", "São Paulo" e "Adversário")');
+    preparar(lista); est.ano = anos.at(-1); desenhar();
+    $('original').hidden = !window.JOGOS;
+    try { localStorage.setItem(CHAVE, JSON.stringify(lista)); } catch { aviso('Carregado, mas grande demais para ficar salvo neste navegador.'); }
+    aviso(`✔ ${lista.length} jogos carregados (${anos[0]}–${anos.at(-1)}).`);
+  } catch (err) { aviso('Erro: ' + err.message); }
+  e.target.value = '';
+});
+$('original').addEventListener('click', () => {
+  try { localStorage.removeItem(CHAVE); } catch {}
+  preparar(window.JOGOS || []); est.ano = anos.at(-1); $('original').hidden = true; desenhar(); aviso('Voltou aos dados do site.');
+});
+
+// ---------- Início ----------
+let salvos = null;
+try { salvos = JSON.parse(localStorage.getItem(CHAVE)); } catch {}
+preparar(salvos?.length ? salvos : (window.JOGOS || []));
+$('original').hidden = !(salvos?.length && window.JOGOS);
+if (!est.ano) est.ano = anos.at(-1);
+est.visao = VISOES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'jogos';
+desenhar();
+}

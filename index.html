@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jogos do São Paulo</title>
+<meta name="claude:search" content="Todos os jogos do São Paulo Futebol Clube desde 1930, lidos de uma planilha. Escolha a temporada por década e ano; cada jogo aparece como um placar com escudos e, ao clicar, abre os autores dos gols, técnico e local. Busca em toda a história, filtros por competição, mando e resultado, e abas de artilheiros e técnicos por temporada ou de todos os tempos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f2f0,#111);--card:light-dark(#fff,#1c1c1c);--ink:light-dark(#151515,#f1efed);--mut:light-dark(#6b6662,#a39d98);--line:light-dark(#e4e0dc,#2c2c2c);--soft:light-dark(#f0ece8,#2a2a2a);--red:#d7141a;--v:#1f9d55;--e:#8b8580;--d:#d7141a;--blue:light-dark(#1d4fb8,#8fb0ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.placar,.nome,.num{font-family:"Barlow Condensed",Barlow,sans-serif}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#111;color:#fff;border-bottom:6px solid var(--red);position:relative;overflow:hidden}
+header::after{content:"";position:absolute;inset:0 0 0 auto;width:38%;background:linear-gradient(115deg,transparent 0 30%,var(--red) 30% 52%,#fff 52% 60%,transparent 60%);opacity:.9;pointer-events:none}
+.topo{max-width:960px;margin:auto;padding:26px 16px 20px;position:relative;z-index:1}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800}
+.sub{color:#c9c4bf;margin:4px 0 16px}
+.resumo{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:flex-end}
+.resumo div{display:grid}
+.resumo .num{font-size:34px;font-weight:700;line-height:1}
+.resumo small{color:#c9c4bf;font-size:13px}
+.forma{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px;max-width:70%}
+.forma a{width:16px;height:16px;border-radius:3px;display:block}
+.forma a:hover{transform:scale(1.25)}
+@media(max-width:600px){header::after{width:30%;opacity:.5}.forma{max-width:100%}}
+</style>
+<header>
+  <div class="topo">
+    <h1>Jogos do São Paulo</h1>
+    <p class="sub" id="sub">Carregando os jogos…</p>
+    <div class="resumo" id="resumo"></div>
+    <nav class="forma" id="forma" aria-label="Sequência de resultados"></nav>
+  </div>
+</header>
+
+<style>
+.temporadas{background:var(--card);border-bottom:1px solid var(--line)}
+.temporadas>div{max-width:960px;margin:auto;padding:10px 16px;display:grid;gap:8px}
+.linha-anos{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.linha-anos button{flex:none;height:40px;min-width:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-weight:600}
+.linha-anos button:hover:not(:disabled){border-color:var(--red)}
+.linha-anos button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.linha-anos button:disabled{opacity:.35;cursor:default;text-decoration:line-through}
+.decadas button{background:none;font-family:"Barlow Condensed",sans-serif;font-size:18px}
+.decadas button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+</style>
+<nav class="temporadas" aria-label="Temporadas">
+  <div>
+    <div class="linha-anos decadas" id="decadas"></div>
+    <div class="linha-anos" id="anos"></div>
+  </div>
+</nav>
+
+<style>
+.barra{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.abas{max-width:960px;margin:auto;padding:6px 16px 0;display:flex;gap:4px;overflow-x:auto}
+.abas a{flex:none;padding:10px 14px;text-decoration:none;color:var(--mut);font-weight:600;border-bottom:3px solid transparent}
+.abas a:hover{color:var(--ink)}
+.abas a[aria-current=page]{color:var(--ink);border-bottom-color:var(--red)}
+.filtros{max-width:960px;margin:auto;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filtros input,.filtros select{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:0 10px}
+.filtros input{flex:1 1 220px}
+.filtros select{max-width:260px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;padding:0 12px;height:42px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bt{height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:0 12px;cursor:pointer}
+.bt:hover,.seg button:hover{border-color:var(--red)}
+[hidden]{display:none!important}
+@media(max-width:600px){.barra{position:static}.filtros input{flex-basis:100%}.filtros select{flex:1;max-width:none}}
+</style>
+<div class="barra">
+  <nav class="abas" aria-label="Seções">
+    <a href="#jogos">Jogos</a><a href="#artilheiros">Artilheiros</a><a href="#tecnicos">Técnicos</a>
+  </nav>
+  <div class="filtros">
+    <input id="busca" class="so-jogos" type="search" placeholder="Buscar em toda a história: adversário, artilheiro, estádio…" aria-label="Buscar">
+    <div class="seg so-stats" id="escopo" role="group" aria-label="Período">
+      <button data-v="ano" aria-pressed="true">Temporada</button><button data-v="tudo" aria-pressed="false">Toda a história</button>
+    </div>
+    <select id="comp" aria-label="Competição"></select>
+    <div class="seg so-jogos" id="mando" role="group" aria-label="Mando">
+      <button data-v="" aria-pressed="true">Todos</button><button data-v="C" aria-pressed="false">Casa</button><button data-v="F" aria-pressed="false">Fora</button>
+    </div>
+    <div class="seg so-jogos" id="res" role="group" aria-label="Resultado">
+      <button data-v="" aria-pressed="true">Todos</button><button data-v="V" aria-pressed="false">V</button><button data-v="E" aria-pressed="false">E</button><button data-v="D" aria-pressed="false">D</button>
+    </div>
+    <button class="bt so-jogos" id="ordem">↑ Mais antigos</button>
+    <button class="bt so-jogos" id="abrir">Abrir todos</button>
+  </div>
+</div>
+
+<style>
+main{max-width:960px;margin:auto;padding:8px 16px 40px}
+h2{font-size:22px;margin:26px 0 8px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+h2 small{font-family:Barlow,sans-serif;font-size:14px;color:var(--mut);font-weight:500}
+details.jogo{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--e);border-radius:10px;margin:8px 0;scroll-margin-top:110px}
+details.jogo.V{border-left-color:var(--v)}details.jogo.D{border-left-color:var(--d)}details.jogo.S{border-left-style:dashed}
+summary{list-style:none;cursor:pointer;padding:10px 14px 8px}
+summary::-webkit-details-marker{display:none}
+summary:hover{background:light-dark(#faf8f6,#222)}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;font-size:13px;color:var(--mut);align-items:center}
+.meta b{color:var(--ink);font-weight:600}
+.dir{display:flex;gap:6px;align-items:center;margin-left:auto}
+.chip{font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;color:#fff;background:#6b6662;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rb{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 13px "Barlow Condensed",sans-serif;color:#fff;background:var(--e)}
+.rb.V{background:var(--v)}.rb.D{background:var(--d)}.rb.S{background:none;color:var(--mut);border:1px dashed var(--mut)}
+.linha{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;column-gap:12px;margin-top:6px}
+.time{display:flex;align-items:center;gap:8px}
+.time.casa{justify-content:flex-end;text-align:right}
+.nome{font-size:clamp(15px,2.4vw,18px);font-weight:600;color:var(--blue);line-height:1.15}
+.nome.sp{color:var(--ink)}
+.nome small{font:500 12px Barlow,sans-serif;color:var(--mut);margin-left:3px}
+.esc{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:700 11px "Barlow Condensed",sans-serif;color:#fff;text-shadow:0 1px 2px #0009;border:2px solid light-dark(#fff,#1c1c1c);box-shadow:0 0 0 1px var(--line)}
+img.esc{background:none;border:0;box-shadow:none;border-radius:0;object-fit:contain}
+.placar{font-size:clamp(24px,4vw,30px);font-weight:800;white-space:nowrap;text-align:center;min-width:84px;line-height:1.1}
+.placar small{display:block;font:500 12px Barlow,sans-serif;color:var(--mut)}
+.placar.vazio{color:var(--mut);font-size:15px;font-weight:600}
+.seta{display:block;text-align:center;color:var(--mut);font-size:12px;transition:transform .2s}
+details[open] .seta{transform:rotate(180deg)}
+.gols{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;padding:4px 14px 8px;font-size:14px}
+.gols ul{list-style:none;margin:0;padding:0}
+.gols .casa{text-align:right}
+.gols li{padding:2px 0}
+.gols .bola{font-size:12px;margin-left:4px;letter-spacing:1px}
+.gols .gc,.gols .falta{color:var(--mut);font-size:12px}
+.gols .meio{min-width:84px}
+.gols .nada{color:var(--mut)}
+.extra{border-top:1px dashed var(--line);margin:4px 14px 0;padding:8px 0 12px;font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:center}
+.extra b{color:var(--ink);font-weight:600}
+.vazio-lista{color:var(--mut);text-align:center;padding:40px 0}
+.mais{display:block;margin:16px auto}
+@media(max-width:600px){.esc{width:28px;height:28px;font-size:10px}.time,.time.casa{flex-direction:column;gap:4px;text-align:center;justify-content:center}.time.casa .esc{order:-1}.nome{font-size:15px;overflow-wrap:break-word}.placar,.gols .meio{min-width:56px}.linha,.gols{column-gap:4px}summary{padding-inline:10px}.gols .casa,.gols div:last-child{text-align:center}.chip{max-width:200px}}
+</style>
+
+<style>
+.rank{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 14px;margin-top:12px}
+.rank .l{display:grid;grid-template-columns:36px minmax(0,1fr) 52px;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.rank .l:last-child{border:0}
+.rank .pos{font:700 18px "Barlow Condensed",sans-serif;color:var(--mut);text-align:right}
+.rank .n{font-weight:600}
+.rank .tot{font:800 26px "Barlow Condensed",sans-serif;text-align:right}
+.bar{grid-column:2;display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--soft)}
+.bar i{display:block;height:100%}
+.rank .det{grid-column:2/4;font-size:13px;color:var(--mut)}
+.legenda{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin:10px 2px}
+.legenda span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:var(--c)}
+.tecs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:12px}
+.tec{background:var(--card);border:1px solid var(--line);border-top:5px solid var(--red);border-radius:10px;padding:14px}
+.tec h3{margin:0;font-size:24px;line-height:1.1}
+.tec .per{color:var(--mut);font-size:14px}
+.tec .ap{font:800 40px/1 "Barlow Condensed",sans-serif;margin:10px 0 2px}
+.tec .ap small{font:500 14px Barlow,sans-serif;color:var(--mut)}
+.tec .bar{height:12px;margin:8px 0}
+.tec dl{display:grid;grid-template-columns:repeat(4,1fr);margin:0;text-align:center}
+.tec dt{font-size:12px;color:var(--mut)}.tec dd{margin:0;font:700 20px "Barlow Condensed",sans-serif}
+.tec .gols-t{font-size:14px;color:var(--mut);margin-top:6px}
+</style>
+<main id="lista"><p class="vazio-lista">Carregando…</p></main>
+
+<style>
+footer{max-width:960px;margin:auto;padding:0 16px 40px;color:var(--mut);font-size:14px}
+footer .acoes{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+#aviso{min-height:1.5em}
+</style>
+<footer>
+  <div class="acoes">
+    <label class="bt" style="display:inline-flex;align-items:center">📂 Carregar planilhas (.xlsx)<input id="arq" type="file" accept=".xlsx,.xls" multiple hidden></label>
+    <button class="bt" id="original" hidden>Voltar aos dados do site</button>
+  </div>
+  <div id="aviso"></div>
+  <p>Dá para escolher várias planilhas de uma vez (por exemplo, a histórica e a de 2026): o site junta tudo. Os escudos vêm da pasta <b>escudos/</b>; quem não tiver arquivo aparece como um círculo com a sigla.</p>
+</footer>
+
+<script src="dados/jogos.js"></script>
+<script src="js/planilha.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
