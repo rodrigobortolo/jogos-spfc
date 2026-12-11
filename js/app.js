@@ -287,7 +287,8 @@ function atualizarCompeticoes(lista){
 }
 
 function desenhar(){
-  if (!jogos.length) { $('lista').innerHTML = '<p class="vazio-lista">Nenhum jogo carregado. Use o botão “Importar planilhas” no fim da página.</p>'; window.Editar?.atualizarRodape(); return; }
+  document.querySelector('.temporadas').hidden = !jogos.length;
+  if (!jogos.length) { desenharVazio(); return; }
   if (!porAno[est.ano]) est.ano = anos.at(-1);
   const b = base();
   atualizarCompeticoes(b);
@@ -307,6 +308,7 @@ function desenhar(){
   }
   for (const el of document.querySelectorAll('.so-jogos')) el.hidden = est.visao !== 'jogos';
   $('novo').hidden = est.visao !== 'jogos' || !Banco.podeEditar();
+  $('comp').hidden = false;
   window.Editar?.atualizarRodape();
   for (const el of document.querySelectorAll('.so-stats')) el.hidden = est.visao === 'jogos';
   for (const x of $('escopo').children) x.setAttribute('aria-pressed', x.dataset.v === est.escopo);
@@ -314,6 +316,19 @@ function desenhar(){
   desenharTemporadas();
 
   $('lista').innerHTML = est.visao === 'artilheiros' ? htmlArtilheiros(vis) : est.visao === 'tecnicos' ? htmlTecnicos(vis) : htmlJogos(vis);
+}
+
+// Base vazia: convite para cadastrar o primeiro jogo
+function desenharVazio(){
+  $('sub').textContent = 'Nenhum jogo cadastrado ainda';
+  $('resumo').innerHTML = ''; $('forma').innerHTML = '';
+  for (const el of document.querySelectorAll('.so-jogos, .so-stats')) el.hidden = true;
+  $('comp').hidden = true;
+  $('novo').hidden = !Banco.podeEditar();
+  $('lista').innerHTML = `<div class="vazio-lista"><p>Comece cadastrando o primeiro jogo.</p>${Banco.podeEditar()
+    ? '<button class="bt novo" data-novo>＋ Adicionar o primeiro jogo</button>'
+    : '<p>Entre com a sua conta (no fim da página) para adicionar jogos.</p>'}</div>`;
+  window.Editar?.atualizarRodape();
 }
 
 function rota(){
@@ -366,6 +381,9 @@ window.App = {
   desenhar,
   // Recarrega a lista vinda do banco e redesenha, mantendo a temporada escolhida
   recarregar() { preparar(Banco.lista); desenhar(); },
+  // Nome do arquivo do escudo de um time (sem extensão), ex.: "Guarani-SP" -> "guarani-sp"
+  arquivoEscudo: nome => time(nome).arq,
+  pastaEscudos: PASTA_ESCUDOS,
   irPara(jogo) {
     est.ano = +jogo.d.slice(0,4); limparBusca();
     if (est.visao !== 'jogos') { history.replaceState(null, '', '#jogos'); est.visao = 'jogos'; }

@@ -89,5 +89,13 @@ Quando há dúvida (Guarani, Guarani-SP e Guarani-PR) ficam separados. Para corr
 ## Escudos
 
 Coloque os logos em `escudos/` com o nome do time em minúsculas, sem acento e com hífen:
-`sao-paulo.png`, `corinthians.png`, `guarani-sp.png`, `nacional-uru.png`… (aceita `.png`, `.svg` ou `.webp`).
-Time sem arquivo aparece como um círculo com a sigla.
+`sao-paulo.png`, `corinthians.png`, `guarani-sp.png`, `boca-juniors-arg.png`… (aceita `.png`, `.svg` ou `.webp`).
+Time sem arquivo aparece como um escudo desenhado com a sigla.
+
+Ao digitar o adversário no formulário de jogo, o site mostra o nome exato do arquivo e avisa se ele já está na pasta.
+
+## Começar do zero
+
+O `dados/jogos.js` vem vazio: os jogos são cadastrados pelo site. Se a nuvem já tiver jogos e você quiser
+apagar todos, no Supabase: **SQL Editor** → `delete from public.jogos_spfc;` → **Run**.
+Sem nuvem, use o botão **Voltar aos dados do site** no fim da página para limpar o que ficou no navegador.

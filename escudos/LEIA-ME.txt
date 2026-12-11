@@ -1,2 +1,13 @@
-Coloque aqui os logos dos times: nome em minúsculas, sem acento, com hífen (ex.: sao-paulo.png, guarani-sp.png).
-Aceita .png, .svg ou .webp. A lista completa de nomes está no arquivo nomes-dos-arquivos.txt.
+Coloque aqui os logos dos times (.png, .svg ou .webp).
+
+O nome do arquivo é o nome do time como está cadastrado no site, em minúsculas, sem acento,
+com hífen no lugar de espaços e símbolos:
+
+  São Paulo          -> sao-paulo.png
+  Corinthians        -> corinthians.png
+  Guarani-SP         -> guarani-sp.png
+  Red Bull Bragantino-> red-bull-bragantino.png
+  Boca Juniors-ARG   -> boca-juniors-arg.png
+
+Dica: ao digitar o adversário no formulário de jogo, o site mostra o nome exato do arquivo
+e avisa se ele já está nesta pasta.

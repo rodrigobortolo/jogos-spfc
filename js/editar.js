@@ -56,13 +56,35 @@ function abrirForm(jogo){
   $('f-gols').value = j.g.join('\n'); $('f-sofr').value = j.s.join('\n');
   $('f-tec').value = j.t; $('f-gol').value = j.k; $('f-est').value = j.e; $('f-loc').value = j.l;
   $('f-adv-nome').textContent = j.a || 'Adversário';
+  verEscudo();
   $('f-apagar').hidden = !jogo; $('f-apagar').dataset.confirmar = '';
   $('f-apagar').textContent = '🗑 Apagar';
   $('f-erro').textContent = '';
   $('dlg-jogo').showModal();
   (jogo ? $('f-gp') : $('f-data')).focus();
 }
-$('f-adv').addEventListener('input', e => $('f-adv-nome').textContent = e.target.value || 'Adversário');
+$('f-adv').addEventListener('input', e => { $('f-adv-nome').textContent = e.target.value || 'Adversário'; verEscudo(); });
+
+// Mostra qual arquivo de escudo o adversário usa e se ele já está na pasta escudos/
+let esperaEscudo;
+function verEscudo(){
+  clearTimeout(esperaEscudo);
+  const nome = $('f-adv').value.trim(), dica = $('f-esc');
+  if (!nome) { dica.textContent = ''; return; }
+  const base = App.pastaEscudos + App.arquivoEscudo(nome);
+  dica.textContent = `Escudo: ${base}.png`;
+  esperaEscudo = setTimeout(() => {
+    const exts = ['png', 'svg', 'webp'];
+    const tentar = i => {
+      if (i >= exts.length) { dica.textContent = `Escudo: falta ${base}.png (ou .svg/.webp) na pasta`; return; }
+      const img = new Image();
+      img.onload = () => { if ($('f-adv').value.trim() === nome) dica.textContent = `✓ Escudo encontrado: ${base}.${exts[i]}`; };
+      img.onerror = () => tentar(i + 1);
+      img.src = `${base}.${exts[i]}`;
+    };
+    tentar(0);
+  }, 300);
+}
 $('f-cancelar').addEventListener('click', () => $('dlg-jogo').close());
 
 function lerForm(){
@@ -117,6 +139,7 @@ $('f-apagar').addEventListener('click', async e => {
 
 $('novo').addEventListener('click', () => abrirForm(null));
 $('lista').addEventListener('click', e => {
+  if (e.target.closest('[data-novo]')) return abrirForm(null);
   const b = e.target.closest('[data-editar]'); if (!b) return;
   const j = Banco.lista.find(x => x.id === b.dataset.editar);
   if (j) abrirForm(structuredClone(j));
@@ -189,14 +212,14 @@ $('original').addEventListener('click', () => { Banco.voltarOriginal(); aviso('V
 // ---------- Rodapé: situação dos dados ----------
 const Editar = window.Editar = {
   atualizarRodape(){
-    const n = Banco.lista.length.toLocaleString('pt-BR');
+    const n = Banco.lista.length.toLocaleString('pt-BR') + (Banco.lista.length === 1 ? ' jogo' : ' jogos');
     let txt;
     if (Banco.modo === 'nuvem') {
-      txt = `☁️ Dados na nuvem · ${n} jogos. `
+      txt = `☁️ Dados na nuvem · ${n}. `
         + (Banco.usuario ? `Conectado como <b>${esc(Banco.usuario)}</b>${Banco.dono ? ' (pode editar).' : ' — esta conta não pode editar.'}` : 'Entre para inserir e editar jogos.');
       if (Banco.erro) txt += ` <br>⚠️ ${esc(Banco.erro)}`;
     } else {
-      txt = `💾 Sem nuvem configurada · ${n} jogos. ` + (Banco.alteradoLocal
+      txt = `💾 Sem nuvem configurada · ${n}. ` + (Banco.alteradoLocal
         ? 'Há alterações guardadas só <b>neste navegador</b>.'
         : 'As alterações ficam guardadas só neste navegador (configure a nuvem no js/config.js).');
     }

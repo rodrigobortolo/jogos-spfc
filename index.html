@@ -149,6 +149,7 @@ details[open] .seta{transform:rotate(180deg)}
 .bt-ed{border:0;background:none;color:var(--mut);padding:0 4px;min-height:32px;cursor:pointer;font-size:13px}
 .bt-ed:hover{color:var(--red);text-decoration:underline}
 .vazio-lista{color:var(--mut);text-align:center;padding:40px 0}
+.vazio-lista .bt{margin-top:4px}
 .mais{display:block;margin:16px auto}
 @media(max-width:600px){
   .linha{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);column-gap:6px}
@@ -245,7 +246,7 @@ dialog textarea{height:auto;min-height:92px;padding:8px 10px;resize:vertical}
     <div class="campos">
       <label>Data *<input id="f-data" type="date" required></label>
       <label>Mando<select id="f-mando"><option value="C">Em casa</option><option value="F">Fora</option><option value="">Não informado</option></select></label>
-      <label class="largo">Adversário *<input id="f-adv" list="dl-times" autocomplete="off" required placeholder="Ex.: Corinthians, Boca Juniors-ARG"></label>
+      <label class="largo">Adversário *<input id="f-adv" list="dl-times" autocomplete="off" required placeholder="Ex.: Corinthians, Guarani-SP, Boca Juniors-ARG"><span class="dica" id="f-esc"></span></label>
       <label class="largo">Competição<input id="f-comp" list="dl-comps" autocomplete="off" placeholder="Ex.: Brasileiro - 26ª"></label>
     </div>
     <div>
