@@ -56,9 +56,10 @@ function time(nome){
 const SP = time('São Paulo');
 
 // "Calleri (2)" -> {nome:"Calleri", qtd:2} ; "Matheuzinho ©" -> gol contra
+// Gol contra pode ser escrito "Fulano ©", "Fulano (GC)" ou "Fulano (c)"
 function gol(s){
-  const gc = /©|\(gc\)/i.test(s), q = s.match(/\((\d+)\)/);
-  return {nome:s.replace(/©|\(gc\)|\(\d+\)/gi,'').trim(), qtd:q ? +q[1] : 1, gc};
+  const gc = /©|\((gc|c)\)/i.test(s), q = s.match(/\((\d+)\)/);
+  return {nome:s.replace(/©|\((gc|c)\)|\(\d+\)/gi,'').trim(), qtd:q ? +q[1] : 1, gc};
 }
 
 // Prepara os jogos para a tela
@@ -84,6 +85,7 @@ function campanha(lista){
 }
 
 // ---------- Estado da tela ----------
+let abertos = false;
 let est = {ano:null, visao:'jogos', escopo:'ano', busca:'', comp:'', mando:'', res:'', recentes:false, mostrar:LIMITE_BUSCA};
 try { Object.assign(est, JSON.parse(localStorage.getItem(CHAVE + '-tela')) || {}); } catch {}
 est.busca = ''; est.mostrar = LIMITE_BUSCA;
@@ -108,14 +110,18 @@ function desenharTemporadas(){
   const dec = Math.floor(est.ano / 10) * 10;
   const decadas = [...new Set(anos.map(a => Math.floor(a / 10) * 10))];
   $('decadas').innerHTML = decadas.map(d => `<button data-dec="${d}" aria-pressed="${d === dec}">${String(d).slice(2)}'s</button>`).join('');
+  // Com uma década só, a fileira de décadas não ajuda: fica só a dos anos
+  $('decadas').hidden = $('sep-dec').hidden = decadas.length < 2;
   let h = '';
   for (let a = dec; a < dec + 10; a++) {
     const tem = porAno[a];
     if (!tem && (a < anos[0] || a > anos.at(-1))) continue;
-    h += `<button data-ano="${a}" aria-pressed="${a === est.ano && !est.busca}" ${tem ? '' : 'disabled title="Sem jogos na planilha"'}>${a}</button>`;
+    h += `<button data-ano="${a}" aria-pressed="${a === est.ano && !est.busca}" ${tem ? '' : 'disabled title="Nenhum jogo cadastrado"'}>${a}</button>`;
   }
   $('anos').innerHTML = h;
-  $('anos').querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest', inline:'center'});
+  // Centraliza o ano escolhido na fileira (só rolagem lateral: a página não pode pular)
+  const linha = $('anos').parentElement, sel = $('anos').querySelector('[aria-pressed=true]');
+  if (sel) linha.scrollLeft = sel.offsetLeft - linha.offsetLeft - (linha.clientWidth - sel.offsetWidth) / 2;
 }
 $('decadas').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -174,13 +180,12 @@ function cartao(j){
   return `<details class="jogo ${j.res}" id="${esc(j.dom)}" data-id="${esc(j.id)}">
   <summary>
     <div class="meta"><span>${j.e ? `<b>${esc(j.e)}</b> · ` : ''}${DIAS[dt.getDay()]}, ${dataBR(j.d)}</span>
-      <span class="dir"><span class="comp" title="${esc(j.c)}"><span class="cor" style="background:${corComp(j.c)}"></span><span class="txt">${esc(j.c)}</span></span><span class="rb ${j.res}" title="${NOME_RES[j.res]}" aria-label="${NOME_RES[j.res]}">${j.res === 'S' ? '?' : j.res}</span></span></div>
+      <span class="dir"><span class="comp" title="${esc(j.c)}"><span class="cor" style="background:${corComp(j.c)}"></span><span class="txt">${esc(j.c)}</span></span><span class="rb ${j.res}" title="${NOME_RES[j.res]}" aria-label="${NOME_RES[j.res]}">${j.res === 'S' ? '?' : j.res}</span><span class="seta" aria-hidden="true">▾</span></span></div>
     <div class="linha">
       <div class="time casa">${nomeTime(A, true)}${escudo(A)}</div>
       ${placar}
       <div class="time">${escudo(B)}${nomeTime(B, false)}</div>
     </div>
-    <span class="seta" aria-hidden="true">▾</span>
   </summary>
   <div class="gols">${listaGols(la, ga, 'casa')}${listaGols(lb, gb, 'fora')}</div>
   <div class="extra">${[
@@ -297,7 +302,7 @@ function desenhar(){
   const tudo = est.visao === 'jogos' ? !!est.busca : est.escopo === 'tudo';
   $('sub').textContent = tudo
     ? (est.busca ? `Busca por “${est.busca}” em ${anos[0]}–${anos.at(-1)} · ${vis.length} jogos` : `Toda a história · ${anos[0]}–${anos.at(-1)} · ${vis.length} jogos`)
-    : `Temporada ${est.ano} · ${vis.length} jogos${est.comp ? ' · ' + est.comp : ''}`;
+    : `Temporada ${est.ano} · ${vis.length} jogo${vis.length === 1 ? '' : 's'}${est.comp ? ' · ' + est.comp : ''}`;
   $('resumo').innerHTML = [[c.J,'jogos'],[c.V,'vitórias'],[c.E,'empates'],[c.D,'derrotas'],[`${c.GP.toLocaleString('pt-BR')}–${c.GC.toLocaleString('pt-BR')}`,'gols'],[c.ap + '%','aproveitamento']]
     .map(([n,l]) => `<div><span class="num">${typeof n === 'number' ? n.toLocaleString('pt-BR') : n}</span><small>${l}</small></div>`).join('');
   const cor = {V:'var(--v)',E:'#8b8580',D:'var(--red)',S:'#444'};
@@ -312,7 +317,10 @@ function desenhar(){
   window.Editar?.atualizarRodape();
   for (const el of document.querySelectorAll('.so-stats')) el.hidden = est.visao === 'jogos';
   for (const x of $('escopo').children) x.setAttribute('aria-pressed', x.dataset.v === est.escopo);
-  $('ordem').textContent = est.recentes ? '↓ Mais recentes' : '↑ Mais antigos';
+  $('ordem').textContent = est.recentes ? '↓ Recentes' : '↑ Antigos';
+  $('ordem').title = est.recentes ? 'Mais recentes primeiro (clique para inverter)' : 'Mais antigos primeiro (clique para inverter)';
+  // A lista foi redesenhada fechada: o botão volta a "Abrir todos"
+  abertos = false; $('abrir').textContent = '⊕ Abrir';
   desenharTemporadas();
 
   $('lista').innerHTML = est.visao === 'artilheiros' ? htmlArtilheiros(vis) : est.visao === 'tecnicos' ? htmlTecnicos(vis) : htmlJogos(vis);
@@ -357,11 +365,10 @@ for (const id of ['mando','res','escopo']) {
   });
 }
 $('ordem').addEventListener('click', () => { est.recentes = !est.recentes; salvarTela(); desenhar(); });
-let abertos = false;
 $('abrir').addEventListener('click', e => {
   abertos = !abertos;
   document.querySelectorAll('details.jogo').forEach(d => d.open = abertos);
-  e.target.textContent = abertos ? 'Fechar todos' : 'Abrir todos';
+  e.target.textContent = abertos ? '⊖ Fechar' : '⊕ Abrir';
 });
 $('lista').addEventListener('click', e => {
   if (e.target.id === 'mais') { est.mostrar += LIMITE_BUSCA; desenhar(); }

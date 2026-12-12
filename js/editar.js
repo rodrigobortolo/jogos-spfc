@@ -55,7 +55,7 @@ function abrirForm(jogo){
   $('f-pen').open = j.pp !== null;
   $('f-gols').value = j.g.join('\n'); $('f-sofr').value = j.s.join('\n');
   $('f-tec').value = j.t; $('f-gol').value = j.k; $('f-est').value = j.e; $('f-loc').value = j.l;
-  $('f-adv-nome').textContent = j.a || 'Adversário';
+  $('f-adv-nome').textContent = $('f-adv-nome2').textContent = j.a || 'Adversário';
   verEscudo();
   $('f-apagar').hidden = !jogo; $('f-apagar').dataset.confirmar = '';
   $('f-apagar').textContent = '🗑 Apagar';
@@ -63,7 +63,7 @@ function abrirForm(jogo){
   $('dlg-jogo').showModal();
   (jogo ? $('f-gp') : $('f-data')).focus();
 }
-$('f-adv').addEventListener('input', e => { $('f-adv-nome').textContent = e.target.value || 'Adversário'; verEscudo(); });
+$('f-adv').addEventListener('input', e => { $('f-adv-nome').textContent = $('f-adv-nome2').textContent = e.target.value || 'Adversário'; verEscudo(); });
 
 // Mostra qual arquivo de escudo o adversário usa e se ele já está na pasta escudos/
 let esperaEscudo;
@@ -99,6 +99,8 @@ function lerForm(){
   if (!j.a) throw new Error('Preencha o adversário.');
   if ((j.gp === null) !== (j.gc === null)) throw new Error('Preencha os dois lados do placar (ou deixe os dois vazios).');
   if ((j.pp === null) !== (j.pc === null)) throw new Error('Preencha os dois lados dos pênaltis (ou feche “Decidido nos pênaltis”).');
+  const repetido = Banco.lista.find(x => x.d === j.d && x.a.toLowerCase() === j.a.toLowerCase() && x.id !== editando?.id);
+  if (repetido) throw new Error(`Já existe um jogo contra ${repetido.a} nesse dia. Edite o que já está cadastrado.`);
   if (j.gp !== null && somaGols(j.g) > j.gp) throw new Error(`Há mais autores de gol (${somaGols(j.g)}) do que gols do São Paulo (${j.gp}).`);
   if (j.gc !== null && somaGols(j.s) > j.gc) throw new Error(`Há mais autores de gol (${somaGols(j.s)}) do que gols do adversário (${j.gc}).`);
   // Identificador: o jogo editado mantém o seu; o novo ganha data + próximo número do dia

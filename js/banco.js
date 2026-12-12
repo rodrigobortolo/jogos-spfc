@@ -13,7 +13,9 @@ const POR_VEZ = 500;
 
 const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
-const ordenar = l => l.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.id < b.id ? -1 : 1);
+// Por data e, no mesmo dia, pelo número do jogo (o "-10" vem depois do "-2")
+const nDia = id => +String(id).split('-')[3] || 0;
+const ordenar = l => l.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : nDia(a.id) - nDia(b.id));
 const semId = ({id, ...resto}) => resto;
 const linha = j => ({id: j.id, data: j.d, j: semId(j), atualizado_em: new Date().toISOString()});
 
