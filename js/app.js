@@ -23,7 +23,9 @@ const COMPS = [['paulista','#1d4fb8'],['brasileir','#0a7d3b'],['libertadores','#
   ['sul','#c25e00'],['rio-sao paulo','#0d80bf'],['mundial','#b8860b'],['intercontinental','#b8860b'],['amistoso','#8b8580']];
 const DIAS = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-const VISOES = ['jogos','artilheiros','tecnicos'];
+const VISOES = ['jogos','estatisticas','artilheiros','tecnicos'];
+// Outras abas (como Estatísticas) se registram aqui, em arquivos próprios: Visoes.nome = lista => html
+const Visoes = window.Visoes = {};
 const LIMITE_BUSCA = 150;
 
 const $ = id => document.getElementById(id);
@@ -332,7 +334,8 @@ function desenhar(){
   abertos = false; $('abrir').textContent = '⊕ Abrir';
   desenharTemporadas();
 
-  $('lista').innerHTML = est.visao === 'artilheiros' ? htmlArtilheiros(vis) : est.visao === 'tecnicos' ? htmlTecnicos(vis) : htmlJogos(vis);
+  $('lista').innerHTML = est.visao === 'artilheiros' ? htmlArtilheiros(vis) : est.visao === 'tecnicos' ? htmlTecnicos(vis)
+    : Visoes[est.visao] ? Visoes[est.visao](vis) : htmlJogos(vis);
 }
 
 // Base vazia: convite para cadastrar o primeiro jogo
@@ -408,6 +411,9 @@ window.App = {
     const d = $('j-' + jogo.id);
     if (d) { d.open = true; d.scrollIntoView({behavior:'smooth', block:'center'}); }
   },
+  // Ferramentas para as outras abas e para o Arrumar dados
+  util: {esc, semAcento, dataBR, corComp, compBase, campanha, time, escudo, gol, MESES,
+    get est() { return est; }, get jogos() { return jogos; }, get anos() { return anos; }},
   nomes() {
     const conta = campo => { const c = {}; for (const j of jogos) for (const v of [].concat(campo(j))) if (v) c[v] = (c[v] || 0) + 1; return Object.keys(c).sort((a,b) => c[b] - c[a]); };
     return {times: conta(j => j.a), comps: conta(j => j.c), tecnicos: conta(j => j.t), estadios: conta(j => j.e), locais: conta(j => j.l),
@@ -417,5 +423,6 @@ window.App = {
 
 // ---------- Início ----------
 est.visao = VISOES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'jogos';
-Banco.iniciar(() => App.recarregar());
+// Começa depois que todos os arquivos js/ carregaram (as outras abas precisam estar registradas)
+document.addEventListener('DOMContentLoaded', () => Banco.iniciar(() => App.recarregar()));
 }

@@ -12,11 +12,14 @@ Projeto de estudo.
 
 ```
 index.html          estrutura e aparência da página (inclui o formulário do jogo)
+js/versao.js        número da versão, data e novidades
 js/config.js        endereço e chave pública da nuvem (Supabase), sem e-mail
 js/planilha.js      lê as planilhas (descobre as colunas pela linha de títulos), junta os jogos e exporta para Excel
 js/banco.js         onde os jogos ficam: nuvem (Supabase) ou só no navegador
 js/app.js           a tela: temporadas, jogos, artilheiros e técnicos
-js/editar.js        inserir, editar e apagar (com Desfazer), entrar, importar e exportar
+js/estatisticas.js  aba Estatísticas (campanha, sequências, adversários, estádios, ano a ano)
+js/editar.js        inserir, editar e apagar (com Desfazer), entrar, importar e exportar (Excel e JSON)
+js/arrumar.js       Arrumar dados: nomes parecidos, jogos sem placar, gols que não batem, escudos que faltam
 dados/jogos.js      os jogos convertidos das planilhas (gerado pelo gerar-dados.js, não edite à mão)
 supabase/jogos.sql  tabela e regras de segurança da nuvem
 escudos/            logos dos times (opcional)
@@ -24,6 +27,9 @@ gerar-dados.js      converte as planilhas em dados/jogos.js
 ```
 
 Os arquivos de `js/` são carregados **em ordem** (veja o fim do `index.html`).
+
+**Ao publicar uma versão nova:** aumente `numero` e `data` em `js/versao.js` (e escreva as novidades) e troque o
+`?v=...` dos `<script>` no fim do `index.html` pelo mesmo número. Assim o navegador baixa todos os arquivos novos juntos.
 
 ## Nuvem (Supabase) – para editar pelo celular e pelo computador
 
@@ -54,12 +60,22 @@ Sem a nuvem configurada, o site funciona igual, mas as alterações ficam só no
 - Pênaltis: abra "Decidido nos pênaltis" e preencha os dois lados.
 - Depois de salvar ou apagar aparece **Desfazer** por alguns segundos.
 
+## Estatísticas e Arrumar dados
+
+- **Estatísticas**: campanha (geral, casa e fora), por competição, destaques (goleadas, maior vitória e derrota,
+  sem sofrer gol…), sequências (maior e atual), adversários, estádios e, em "Toda a história", o aproveitamento ano a ano.
+  Usa só os jogos do São Paulo: não compara com os outros times do campeonato.
+- **🧹 Arrumar dados** (no fim da página, para quem pode editar): junta nomes parecidos (times, técnicos, goleiros,
+  estádios, cidades e jogadores), lista jogos passados sem placar, gols que não batem com o placar, vários jogos no
+  mesmo dia e escudos que faltam na pasta. "Não são iguais" esconde o grupo (fica lembrado neste navegador).
+
 ## Excel
 
 - **⬇️ Exportar para Excel**: baixa todos os jogos numa planilha no mesmo formato que o site lê de volta
   (bom como cópia de segurança).
-- **📂 Importar planilhas**: lê uma ou várias planilhas e envia para a nuvem (ou para o navegador).
-  Jogos do mesmo dia que já existem são substituídos pelos da planilha.
+- **⬇️ Exportar JSON**: cópia de segurança completa, com os identificadores de cada jogo.
+- **📂 Importar planilhas ou JSON**: lê uma ou várias planilhas (ou um JSON exportado) e envia para a nuvem
+  (ou para o navegador). Jogos com o mesmo identificador (mesmo dia e mesma ordem no dia) são substituídos.
 
 ## Atualizar o dados/jogos.js (opcional)
 

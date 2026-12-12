@@ -19,6 +19,8 @@ function toast(texto, acaoDesfazer){
   desfazer = acaoDesfazer;
   $('toast-txt').textContent = texto;
   $('toast-desfazer').hidden = !acaoDesfazer;
+  // Com uma janela aberta (ex.: Arrumar dados), o aviso vai para dentro dela, senão ficaria por baixo
+  (document.querySelector('dialog[open]') || document.body).appendChild($('toast'));
   $('toast').hidden = false;
   clearTimeout(tempoToast);
   tempoToast = setTimeout(() => { $('toast').hidden = true; desfazer = null; }, 8000);
@@ -177,6 +179,38 @@ $('exportar').addEventListener('click', async () => {
   } catch (err) { aviso('Erro ao exportar: ' + esc(err.message)); }
 });
 
+// ---------- JSON: cópia de segurança completa ----------
+const hojeISO = () => { const h = new Date(); return `${h.getFullYear()}-${String(h.getMonth()+1).padStart(2,'0')}-${String(h.getDate()).padStart(2,'0')}`; };
+$('exportar-json').addEventListener('click', () => {
+  const dados = {site: 'jogos-spfc', versao: VERSAO.numero, exportadoEm: new Date().toISOString(), total: Banco.lista.length, jogos: Banco.lista};
+  const url = URL.createObjectURL(new Blob([JSON.stringify(dados, null, 1)], {type: 'application/json'}));
+  const a = Object.assign(document.createElement('a'), {href: url, download: `jogos-spfc-${hojeISO()}.json`});
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  aviso(`✔ JSON com ${Banco.lista.length.toLocaleString('pt-BR')} jogos baixado.`);
+});
+
+// Confere e completa os jogos de um JSON (aceita a lista pura ou {jogos: [...]})
+function lerJSON(texto){
+  const dados = JSON.parse(texto);
+  const lista = Array.isArray(dados) ? dados : dados?.jogos;
+  if (!Array.isArray(lista)) throw new Error('o JSON não tem uma lista de jogos');
+  const txt = v => v == null ? '' : String(v).trim();
+  const num = v => v === null || v === undefined || v === '' ? null : Math.max(0, Math.round(+v));
+  const arr = v => (Array.isArray(v) ? v : txt(v) ? [v] : []).map(txt).filter(Boolean);
+  return lista.filter(j => /^\d{4}-\d{2}-\d{2}$/.test(txt(j?.d)) && txt(j?.a)).map(j => ({
+    id: txt(j.id), d: txt(j.d), c: txt(j.c), e: txt(j.e), l: txt(j.l), m: ['C', 'F'].includes(j.m) ? j.m : '',
+    gp: num(j.gp), gc: num(j.gc), pp: num(j.pp), pc: num(j.pc), a: txt(j.a), g: arr(j.g), s: arr(j.s), t: txt(j.t), k: txt(j.k)
+  }));
+}
+// Jogos sem identificador ganham data + próximo número livre do dia
+function darIds(lista){
+  const usados = {};
+  for (const j of [...Banco.lista, ...lista]) if (j.id) { const n = +j.id.split('-')[3] || 0; usados[j.d] = Math.max(usados[j.d] || 0, n); }
+  for (const j of lista) if (!j.id) { usados[j.d] = (usados[j.d] || 0) + 1; j.id = j.d + '-' + usados[j.d]; }
+  return lista.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
+}
+
 // ---------- Importar ----------
 let importados = null;
 $('arq').addEventListener('change', async e => {
@@ -184,14 +218,20 @@ $('arq').addEventListener('change', async e => {
   if (!arquivos.length) return;
   try {
     aviso('Lendo ' + esc(arquivos.map(f => f.name).join(', ')) + '…');
-    await sheetJS();
+    const jsons = arquivos.filter(f => /\.json$/i.test(f.name)), planilhas = arquivos.filter(f => !/\.json$/i.test(f.name));
     const listas = [];
-    for (const f of arquivos) listas.push(...Planilha.lerPasta(XLSX, XLSX.read(await f.arrayBuffer())));
-    importados = Planilha.juntar(listas);
-    if (!importados.length) throw new Error('não achei jogos (falta a linha de títulos com "Data", "São Paulo" e "Adversário")');
+    if (planilhas.length) {
+      await sheetJS();
+      for (const f of planilhas) listas.push(...Planilha.lerPasta(XLSX, XLSX.read(await f.arrayBuffer())));
+    }
+    importados = listas.length ? Planilha.juntar(listas) : [];
+    // JSON: mantém os identificadores (restaura exatamente os mesmos jogos)
+    for (const f of jsons) importados.push(...lerJSON(await f.text()));
+    darIds(importados);
+    if (!importados.length) throw new Error('não achei jogos (na planilha falta a linha de títulos com "Data", "São Paulo" e "Adversário"; no JSON, a lista de jogos)');
     const anos = [importados[0].d.slice(0,4), importados.at(-1).d.slice(0,4)];
     const onde = Banco.modo === 'nuvem' ? 'para a nuvem' : 'para este navegador';
-    aviso(`${importados.length.toLocaleString('pt-BR')} jogos lidos (${anos[0]}–${anos[1]}). Jogos do mesmo dia que já existem serão substituídos pelos da planilha.
+    aviso(`${importados.length.toLocaleString('pt-BR')} jogos lidos (${anos[0]}–${anos[1]}). Jogos com o mesmo identificador (mesmo dia e mesma ordem no dia) serão substituídos pelos do arquivo.
       <button class="bt forte" id="confirmar-import">Enviar ${onde}</button><button class="bt" id="cancelar-import">Cancelar</button>`);
   } catch (err) { aviso('Erro: ' + esc(err.message)); }
 });
@@ -217,6 +257,8 @@ $('original').addEventListener('click', () => { Banco.voltarOriginal(); aviso('V
 
 // ---------- Rodapé: situação dos dados ----------
 const Editar = window.Editar = {
+  abrir: jogo => abrirForm(jogo ? structuredClone(jogo) : null),
+  toast, aviso,
   atualizarRodape(){
     const n = Banco.lista.length.toLocaleString('pt-BR') + (Banco.lista.length === 1 ? ' jogo' : ' jogos');
     let txt;
@@ -234,10 +276,16 @@ const Editar = window.Editar = {
     $('sair').hidden = !Banco.usuario;
     $('importar').hidden = !Banco.podeEditar();
     $('original').hidden = Banco.modo !== 'local' || !Banco.alteradoLocal;
+    $('arrumar').hidden = !Banco.podeEditar() || !Banco.lista.length;
+    $('exportar-json').hidden = $('exportar').hidden = !Banco.lista.length;
     const vazia = Banco.modo === 'nuvem' && Banco.dono && Banco.nuvemVazia && window.JOGOS?.length;
     $('faixa').hidden = !vazia;
     if (vazia) $('faixa').innerHTML = `<span>☁️ A nuvem ainda está vazia. Envie os ${window.JOGOS.length.toLocaleString('pt-BR')} jogos do site para começar a editar por lá.</span><button class="bt forte" id="enviar-inicial">Enviar para a nuvem</button>`;
   }
 };
 Editar.atualizarRodape();
+
+// Versão do site no rodapé
+$('versao').textContent = `Versão ${VERSAO.numero} · ${VERSAO.data}`;
+$('novidades').innerHTML = VERSAO.novidades.map(([v, txt]) => `<li><b>${esc(v)}</b> — ${esc(txt)}</li>`).join('');
 }

@@ -88,7 +88,7 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800}
 </style>
 <div class="barra">
   <nav class="abas" aria-label="Seções">
-    <a href="#jogos">Jogos</a><a href="#artilheiros">Artilheiros</a><a href="#tecnicos">Técnicos</a>
+    <a href="#jogos">Jogos</a><a href="#estatisticas">Estatísticas</a><a href="#artilheiros">Artilheiros</a><a href="#tecnicos">Técnicos</a>
     <span class="esp"></span><button class="bt novo" id="novo" hidden>＋ Novo<span class="so-largo"> jogo</span></button>
   </nav>
   <div class="filtros">
@@ -193,6 +193,30 @@ details[open]>summary{padding-bottom:4px}
 .tec dl{display:grid;grid-template-columns:repeat(4,1fr);margin:0;text-align:center}
 .tec dt{font-size:12px;color:var(--mut)}.tec dd{margin:0;font:700 20px "Barlow Condensed",sans-serif}
 .tec .gols-t{font-size:14px;color:var(--mut);margin-top:6px}
+.st-grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+.st-bloco{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.st-bloco.largo{grid-column:1/-1}
+.st-bloco h3{margin:0 0 6px;font-size:20px;line-height:1.2}
+.st-item{display:grid;grid-template-columns:minmax(0,1.2fr) auto minmax(0,1.3fr);gap:4px 12px;padding:7px 0;border-top:1px solid var(--line);align-items:baseline}
+.st-bloco h3+.st-item{border-top:0}
+.st-item .v{font:700 18px "Barlow Condensed",sans-serif;text-align:right;white-space:nowrap}
+.st-item .d{font-size:13px;color:var(--mut)}
+.st-item .d b{color:var(--ink)}
+.st-tab{width:100%;border-collapse:collapse;font-size:14px}
+.st-tab th,.st-tab td{padding:6px 8px;text-align:right;white-space:nowrap;border-top:1px solid var(--line)}
+.st-tab thead th{font-size:12px;color:var(--mut);font-weight:600;border-top:0}
+.st-tab thead th:first-child{text-align:left}
+.st-tab tbody th{text-align:left;font-weight:500;white-space:normal;min-width:130px}
+.st-tab td b{font-weight:700}
+.st-tab .cor{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:7px}
+.st-time{display:inline-flex;align-items:center;gap:7px}
+.st-time .esc{width:20px;height:22px;font-size:7px;padding-bottom:4px}
+.st-time small{font-size:11px;color:var(--mut)}
+.st-ano{display:grid;grid-template-columns:44px minmax(0,1fr) 40px 150px;gap:10px;align-items:center;padding:3px 0;font-size:14px}
+.st-ano .bar{grid-column:auto;height:12px}
+.st-ano small{color:var(--mut);font-size:12px}
+@media(max-width:600px){.st-tab tr>:nth-child(6),.st-tab tr>:nth-child(7),.st-tab tr>:nth-child(8){display:none}.st-tab tbody th{min-width:0}}
+@media(max-width:700px){.st-grade{grid-template-columns:minmax(0,1fr)}.st-item{grid-template-columns:minmax(0,1fr) auto}.st-item .d{grid-column:1/-1;margin-top:-4px}.st-ano{grid-template-columns:40px minmax(0,1fr) 36px}.st-ano small{display:none}}
 </style>
 <style>
 .faixa{max-width:960px;margin:12px auto 0;padding:12px 16px;background:light-dark(#fff4d6,#3a2e0c);border:1px solid light-dark(#f0d48a,#6b5516);border-radius:10px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}
@@ -208,6 +232,9 @@ footer .acoes{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 footer .acoes label{display:inline-flex;align-items:center}
 #estado-nuvem b{color:var(--ink)}
 #aviso{min-height:1.5em;color:var(--ink)}
+.versao{margin-top:14px;font-size:13px}
+.versao summary{cursor:pointer;width:max-content}
+.versao ul{margin:6px 0 0;padding-left:18px}
 #aviso button{margin-left:6px}
 </style>
 <footer>
@@ -217,11 +244,14 @@ footer .acoes label{display:inline-flex;align-items:center}
     <button class="bt" id="entrar" hidden>☁️ Entrar</button>
     <button class="bt" id="sair" hidden>Sair</button>
     <button class="bt" id="exportar">⬇️ Exportar para Excel</button>
-    <label class="bt" id="importar">📂 Importar planilhas<input id="arq" type="file" accept=".xlsx,.xls" multiple hidden></label>
+    <button class="bt" id="exportar-json">⬇️ Exportar JSON</button>
+    <label class="bt" id="importar">📂 Importar planilhas ou JSON<input id="arq" type="file" accept=".xlsx,.xls,.json" multiple hidden></label>
+    <button class="bt" id="arrumar" hidden>🧹 Arrumar dados</button>
     <button class="bt" id="original" hidden>Voltar aos dados do site</button>
   </div>
   <div id="aviso" role="status"></div>
-  <p>A exportação gera uma planilha no mesmo formato que o site lê de volta. Na importação dá para escolher várias planilhas de uma vez: o site junta tudo. Os escudos vêm da pasta <b>escudos/</b>.</p>
+  <p>A exportação gera uma planilha no mesmo formato que o site lê de volta. O JSON é uma cópia de segurança completa, que também pode ser importada. Na importação dá para escolher vários arquivos de uma vez: o site junta tudo. Os escudos vêm da pasta <b>escudos/</b>.</p>
+  <details class="versao"><summary id="versao">Versão</summary><ul id="novidades"></ul></details>
 </footer>
 
 <style>
@@ -291,17 +321,47 @@ dialog textarea{height:auto;min-height:92px;padding:8px 10px;resize:vertical}
 </dialog>
 
 <style>
+#dlg-arrumar{width:min(820px,calc(100% - 24px))}
+#dlg-arrumar .corpo{padding:18px;display:grid;gap:14px}
+.ar-sec{border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.ar-sec h3{margin:0;font-size:19px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ar-sec h3 small{font:500 13px Barlow,sans-serif;color:var(--mut)}
+.ar-sec p{margin:4px 0 8px;font-size:14px;color:var(--mut)}
+.ar-grupo{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.ar-grupo label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+.ar-grupo label small{color:var(--mut)}
+.ar-n{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:2px 8px}
+.ar-n .certo{font-size:12px;color:var(--mut);border-left:1px solid var(--line);padding-left:6px}
+.ar-grupo .bt{height:34px;font-size:14px}
+.ar-grupo>.bt,.ar-grupo .acoes{margin-left:auto}
+.ar-grupo .acoes{display:flex;gap:6px;flex:none}
+.ar-n{font-size:14px}
+.ar-tipo{font-size:12px;color:var(--mut);min-width:70px}
+.ar-ok{color:var(--v);font-weight:600}
+</style>
+<dialog id="dlg-arrumar">
+  <div class="corpo">
+    <div class="botoes" style="justify-content:space-between"><h2 style="margin:0">🧹 Arrumar dados</h2><button type="button" class="bt" id="ar-fechar">Fechar</button></div>
+    <div id="ar-conteudo"></div>
+  </div>
+</dialog>
+
+<style>
 #toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;background:#151515;color:#fff;border-radius:10px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 30px #0005;max-width:calc(100% - 24px)}
 #toast button{background:none;border:1px solid #fff6;color:#fff;border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer;font-weight:600}
 </style>
 <div id="toast" role="status" hidden><span id="toast-txt"></span><button id="toast-desfazer">Desfazer</button></div>
 <div id="listas" hidden></div>
 
-<script src="dados/jogos.js"></script>
-<script src="js/config.js"></script>
-<script src="js/planilha.js"></script>
-<script src="js/banco.js"></script>
-<script src="js/app.js"></script>
-<script src="js/editar.js"></script>
+<!-- O ?v= é a versão do site (js/versao.js): ao mudar, o navegador baixa os arquivos novos -->
+<script src="dados/jogos.js?v=1.1"></script>
+<script src="js/versao.js?v=1.1"></script>
+<script src="js/config.js?v=1.1"></script>
+<script src="js/planilha.js?v=1.1"></script>
+<script src="js/banco.js?v=1.1"></script>
+<script src="js/app.js?v=1.1"></script>
+<script src="js/estatisticas.js?v=1.1"></script>
+<script src="js/editar.js?v=1.1"></script>
+<script src="js/arrumar.js?v=1.1"></script>
 </body>
 </html>
