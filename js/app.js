@@ -51,7 +51,10 @@ function time(nome){
   const palavras = semAcento(curto).replace(/[^a-z0-9 ]/g,'').split(' ').filter(p => p.length > 2 || /\d/.test(p));
   const sigla = (palavras.length > 1 ? palavras.slice(0,3).map(p => p[0]).join('') : (palavras[0] || curto).slice(0,3)).toUpperCase();
   const cor = CORES[nome] || CORES[curto] || ['#7a7570','#4a4642'];
-  return cacheTimes[nome] = {nome, curto, uf, band, sigla, c1:cor[0], c2:cor[1], arq:semAcento(nome).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')};
+  const arquivo = s => semAcento(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  // Nomes de arquivo aceitos para o escudo, na ordem: "boston-river-uru", "boston-river", "bostonriver"
+  const cands = [...new Set([arquivo(nome), arquivo(curto), arquivo(curto).replace(/-/g,'')])];
+  return cacheTimes[nome] = {nome, curto, uf, band, sigla, c1:cor[0], c2:cor[1], arq:cands[0], cands};
 }
 const SP = time('São Paulo');
 
@@ -139,17 +142,23 @@ function limparBusca(){ est.busca = ''; $('busca').value = ''; est.mostrar = LIM
 // Sem logo na pasta: escudo desenhado com as cores do time e a sigla
 const circulo = t => `<span class="esc" style="background:linear-gradient(135deg,${t.c1} 50%,${t.c2} 50%)" aria-hidden="true">${esc(t.sigla)}</span>`;
 const semImagem = new Set();
+const achado = {};   // time -> arquivo de escudo que funcionou (para não procurar de novo)
+const tentativas = t => t.cands.flatMap(c => EXTENSOES.map(x => PASTA_ESCUDOS + c + '.' + x));
 const escudo = t => semImagem.has(t.arq) ? circulo(t)
-  : `<img class="esc" alt="" loading="lazy" src="${PASTA_ESCUDOS}${t.arq}.png" data-ext="0" data-time="${esc(t.nome)}">`;
-// Sem arquivo .png, tenta .svg e .webp; sem nenhum, troca pelo círculo com a sigla
+  : `<img class="esc" alt="" loading="lazy" src="${achado[t.arq] || tentativas(t)[0]}" data-i="0" data-time="${esc(t.nome)}">`;
+// Escudo não encontrado: tenta o próximo nome/extensão; sem nenhum, troca pelo escudo desenhado com a sigla
 document.addEventListener('error', e => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement) || !img.classList.contains('esc')) return;
-  const i = +img.dataset.ext + 1;
-  if (i < EXTENSOES.length) { img.dataset.ext = i; img.src = img.src.replace(/\.\w+$/, '.' + EXTENSOES[i]); return; }
-  const t = time(img.dataset.time); semImagem.add(t.arq);
+  const t = time(img.dataset.time), lista = tentativas(t), i = +img.dataset.i + 1;
+  if (i < lista.length) { img.dataset.i = i; img.src = lista[i]; return; }
+  semImagem.add(t.arq);
   const tmp = document.createElement('span'); tmp.innerHTML = circulo(t);
   img.replaceWith(tmp.firstChild);
+}, true);
+document.addEventListener('load', e => {
+  const img = e.target;
+  if (img instanceof HTMLImageElement && img.classList.contains('esc') && img.dataset.time) achado[time(img.dataset.time).arq] = img.getAttribute('src');
 }, true);
 
 const nomeTime = (t, casa) => `<span class="nome${casa ? ' casa' : ''}">${esc(t.curto)}${t.uf || t.band ? `<small>${esc(t.uf || t.band)}</small>` : ''}</span>`;
@@ -390,6 +399,7 @@ window.App = {
   recarregar() { preparar(Banco.lista); desenhar(); },
   // Nome do arquivo do escudo de um time (sem extensão), ex.: "Guarani-SP" -> "guarani-sp"
   arquivoEscudo: nome => time(nome).arq,
+  arquivosEscudo: nome => time(nome).cands,
   pastaEscudos: PASTA_ESCUDOS,
   irPara(jogo) {
     est.ano = +jogo.d.slice(0,4); limparBusca();

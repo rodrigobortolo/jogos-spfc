@@ -71,16 +71,20 @@ function verEscudo(){
   clearTimeout(esperaEscudo);
   const nome = $('f-adv').value.trim(), dica = $('f-esc');
   if (!nome) { dica.textContent = ''; return; }
-  const base = App.pastaEscudos + App.arquivoEscudo(nome);
-  dica.textContent = `Escudo: ${base}.png`;
+  const nomes = App.arquivosEscudo(nome), pasta = App.pastaEscudos;
+  dica.textContent = `Escudo: ${pasta}${nomes[0]}.png`;
   esperaEscudo = setTimeout(() => {
     const exts = ['png', 'svg', 'webp'];
+    const lista = nomes.flatMap(n => exts.map(x => `${pasta}${n}.${x}`));
     const tentar = i => {
-      if (i >= exts.length) { dica.textContent = `Escudo: falta ${base}.png (ou .svg/.webp) na pasta`; return; }
+      if (i >= lista.length) {
+        if ($('f-adv').value.trim() === nome) dica.textContent = `Escudo: falta na pasta (use ${nomes.map(n => n + '.png').join(' ou ')}; também vale .svg/.webp)`;
+        return;
+      }
       const img = new Image();
-      img.onload = () => { if ($('f-adv').value.trim() === nome) dica.textContent = `✓ Escudo encontrado: ${base}.${exts[i]}`; };
+      img.onload = () => { if ($('f-adv').value.trim() === nome) dica.textContent = `✓ Escudo encontrado: ${lista[i]}`; };
       img.onerror = () => tentar(i + 1);
-      img.src = `${base}.${exts[i]}`;
+      img.src = lista[i];
     };
     tentar(0);
   }, 300);

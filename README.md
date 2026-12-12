@@ -93,6 +93,8 @@ Quando há dúvida (Guarani, Guarani-SP e Guarani-PR) ficam separados. Para corr
 
 Coloque os logos em `escudos/` com o nome do time em minúsculas, sem acento e com hífen:
 `sao-paulo.png`, `corinthians.png`, `guarani-sp.png`, `boca-juniors-arg.png`… (aceita `.png`, `.svg` ou `.webp`).
+Também vale o nome sem a sigla do estado/país e sem hífens: para "Boston River-URU" o site aceita
+`boston-river-uru.png`, `boston-river.png` ou `bostonriver.png`.
 Time sem arquivo aparece como um escudo desenhado com a sigla.
 
 Ao digitar o adversário no formulário de jogo, o site mostra o nome exato do arquivo e avisa se ele já está na pasta.
