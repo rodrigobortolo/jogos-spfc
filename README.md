@@ -12,7 +12,7 @@ Projeto de estudo.
 
 ```
 index.html          estrutura e aparência da página (inclui o formulário do jogo)
-js/config.js        endereço e chave pública da nuvem (Supabase) e o e-mail do dono
+js/config.js        endereço e chave pública da nuvem (Supabase), sem e-mail
 js/planilha.js      lê as planilhas (descobre as colunas pela linha de títulos), junta os jogos e exporta para Excel
 js/banco.js         onde os jogos ficam: nuvem (Supabase) ou só no navegador
 js/app.js           a tela: temporadas, jogos, artilheiros e técnicos
@@ -30,13 +30,16 @@ Os arquivos de `js/` são carregados **em ordem** (veja o fim do `index.html`).
 Pode usar o **mesmo projeto da estante**: a tabela dos jogos é outra (`jogos_spfc`).
 
 1. **SQL Editor** → cole o conteúdo de `supabase/jogos.sql` → troque `SEU-EMAIL@exemplo.com` pelo seu e-mail
-   (aparece 2 vezes) → **Run**.
-2. **Authentication → URL Configuration → Redirect URLs** → **Add URL** →
+   (aparece 2 vezes) → **Run**. Troque só ali no Supabase: o arquivo do repositório fica sem o e-mail.
+2. **Authentication → Sign In / Providers** → desligue **Allow new users to sign up** → **Save**.
+   Assim ninguém além de você consegue criar conta e pedir link de login.
+3. **Authentication → URL Configuration → Redirect URLs** → **Add URL** →
    `https://rodrigobortolo.github.io/jogos-spfc/`. Não mexa no *Site URL* (é o da estante).
-3. Em `js/config.js`, preencha `url` e `chave` (os mesmos do `js/00-config.js` da estante) e `dono` (seu e-mail).
-4. Suba os arquivos para o GitHub, abra o site, clique em **☁️ Entrar** (no fim da página) e abra o link
+4. Em `js/config.js`, preencha `url` e `chave` (os mesmos do `js/00-config.js` da estante). **Não coloque e-mail
+   nesse arquivo**: ele é público.
+5. Suba os arquivos para o GitHub, abra o site, clique em **☁️ Entrar** (no fim da página) e abra o link
    que chega no e-mail **no mesmo aparelho**.
-5. Aparece a faixa **"A nuvem ainda está vazia"** → **Enviar para a nuvem**. Pronto: a partir daí os jogos vêm
+6. Aparece a faixa **"A nuvem ainda está vazia"** → **Enviar para a nuvem**. Pronto: a partir daí os jogos vêm
    da nuvem, e o `dados/jogos.js` só é usado se a nuvem estiver fora do ar.
 
 Todo mundo vê os jogos; só a conta com o e-mail do `jogos.sql` consegue inserir, editar e apagar

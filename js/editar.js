@@ -216,7 +216,7 @@ const Editar = window.Editar = {
     let txt;
     if (Banco.modo === 'nuvem') {
       txt = `☁️ Dados na nuvem · ${n}. `
-        + (Banco.usuario ? `Conectado como <b>${esc(Banco.usuario)}</b>${Banco.dono ? ' (pode editar).' : ' — esta conta não pode editar.'}` : 'Entre para inserir e editar jogos.');
+        + (Banco.usuario ? `Conectado como <b>${esc(Banco.usuario)}</b>.` : 'Entre para inserir e editar jogos.');
       if (Banco.erro) txt += ` <br>⚠️ ${esc(Banco.erro)}`;
     } else {
       txt = `💾 Sem nuvem configurada · ${n}. ` + (Banco.alteradoLocal

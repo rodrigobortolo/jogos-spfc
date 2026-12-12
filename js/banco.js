@@ -30,6 +30,13 @@ function carregarLib() {
   });
 }
 
+// Mensagens do Supabase em português
+function traduzir(e){
+  const m = String(e?.message || e);
+  if (/row-level security|permission denied|42501/i.test(m)) return new Error('esta conta não tem permissão para alterar os jogos');
+  return e instanceof Error ? e : new Error(m);
+}
+
 const Banco = window.Banco = {
   modo: 'local',
   lista: [],
@@ -38,7 +45,9 @@ const Banco = window.Banco = {
   alteradoLocal: false, // modo local: há alterações guardadas neste navegador
   erro: '',
 
-  get dono() { return !!this.usuario && this.usuario.toLowerCase() === (NUVEM.dono || '').toLowerCase(); },
+  // Quem está logado vê os botões de editar. Quem pode gravar de verdade é decidido pelo Supabase
+  // (regra do supabase/jogos.sql), e o cadastro de contas novas fica desligado lá.
+  get dono() { return !!this.usuario; },
   podeEditar() { return this.modo === 'local' || this.dono; },
 
   async iniciar(callback) {
@@ -71,7 +80,7 @@ const Banco = window.Banco = {
   // Baixa todos os jogos da nuvem (de 1000 em 1000, que é o máximo por pedido)
   async atualizar() {
     if (this.modo !== 'nuvem') return;
-    await fila;
+    await fila.catch(() => {});
     const todos = [];
     for (let de = 0; ; de += 1000) {
       const {data, error} = await db.from(TABELA).select('id,j').order('data').order('id').range(de, de + 999);
@@ -90,7 +99,10 @@ const Banco = window.Banco = {
 
   // Insere ou atualiza um jogo
   async salvar(j) {
-    if (!this.podeEditar()) throw new Error('entre com a conta do dono para editar');
+    return this._salvar(j).catch(e => { throw traduzir(e); });
+  },
+  async _salvar(j) {
+    if (!this.podeEditar()) throw new Error('entre na sua conta para editar');
     if (this.modo === 'nuvem') {
       await naFila(async () => { const {error} = await db.from(TABELA).upsert(linha(j)); if (error) throw error; });
     }
@@ -101,7 +113,10 @@ const Banco = window.Banco = {
   },
 
   async apagar(id) {
-    if (!this.podeEditar()) throw new Error('entre com a conta do dono para editar');
+    return this._apagar(id).catch(e => { throw traduzir(e); });
+  },
+  async _apagar(id) {
+    if (!this.podeEditar()) throw new Error('entre na sua conta para editar');
     if (this.modo === 'nuvem') {
       await naFila(async () => { const {error} = await db.from(TABELA).delete().eq('id', id); if (error) throw error; });
     }
@@ -112,7 +127,7 @@ const Banco = window.Banco = {
   // Envia muitos jogos de uma vez (primeira carga ou planilha importada). Não apaga o que já existe.
   async enviarTudo(lista, progresso = () => {}) {
     if (this.modo === 'nuvem') {
-      if (!this.dono) throw new Error('entre com a conta do dono para enviar');
+      if (!this.dono) throw new Error('entre na sua conta para enviar');
       for (let i = 0; i < lista.length; i += POR_VEZ) {
         progresso(i, lista.length);
         await naFila(async () => { const {error} = await db.from(TABELA).upsert(lista.slice(i, i + POR_VEZ).map(linha)); if (error) throw error; });
