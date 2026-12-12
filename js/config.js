@@ -5,6 +5,6 @@
 // Pode ser o mesmo projeto da estante: a tabela dos jogos é outra (jogos_spfc).
 // Não coloque e-mail aqui: este arquivo é público. Quem pode editar é decidido pelo Supabase (supabase/jogos.sql).
 window.NUVEM = {
-  url: '',
-  chave: ''
+  url: "https://wpvlpqpgunvupqfdkhbe.supabase.co",
+  chave: "sb_publishable_ehZ0Rdk1YyMZx1DpI58_Mw_EbpbGml8"
 };
