@@ -98,7 +98,7 @@ const salvarTela = () => { try { localStorage.setItem(CHAVE + '-tela', JSON.stri
 
 // Jogos que entram na tela atual
 function base(){
-  if (est.visao === 'jogos') return est.busca ? jogos : (porAno[est.ano] || []);
+  if (est.visao === 'jogos') return est.busca || est.escopo === 'tudo' ? jogos : (porAno[est.ano] || []);
   return est.escopo === 'tudo' ? jogos : (porAno[est.ano] || []);
 }
 function passa(j){
@@ -121,8 +121,10 @@ function desenharTemporadas(){
   for (let a = dec; a < dec + 10; a++) {
     const tem = porAno[a];
     if (!tem && (a < anos[0] || a > anos.at(-1))) continue;
-    h += `<button data-ano="${a}" aria-pressed="${a === est.ano && !est.busca}" ${tem ? '' : 'disabled title="Nenhum jogo cadastrado"'}>${a}</button>`;
+    h += `<button data-ano="${a}" aria-pressed="${a === est.ano && est.escopo !== 'tudo' && !est.busca}" ${tem ? '' : 'disabled title="Nenhum jogo cadastrado"'}>${a}</button>`;
   }
+  // "Total": todas as temporadas juntas (o mesmo que "Toda a história" nas outras abas)
+  h += `<button data-ano="total" class="total" aria-pressed="${est.escopo === 'tudo' && !est.busca}" title="Todas as temporadas somadas">Total</button>`;
   $('anos').innerHTML = h;
   // Mostra a década escolhida na fileira de décadas (só rolagem lateral: a página não pode pular)
   const fila = $('decadas'), sel = fila.querySelector('[aria-pressed=true]');
@@ -131,12 +133,14 @@ function desenharTemporadas(){
 $('decadas').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = +b.dataset.dec;
-  est.ano = anos.filter(a => a >= d && a < d + 10).at(-1);
+  est.ano = anos.filter(a => a >= d && a < d + 10).at(-1); est.escopo = 'ano';
   limparBusca(); desenhar();
 });
 $('anos').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
-  est.ano = +b.dataset.ano; limparBusca(); desenhar();
+  if (b.dataset.ano === 'total') est.escopo = 'tudo';
+  else { est.ano = +b.dataset.ano; est.escopo = 'ano'; }
+  limparBusca(); desenhar();
 });
 function limparBusca(){ est.busca = ''; $('busca').value = ''; est.mostrar = LIMITE_BUSCA; salvarTela(); }
 
@@ -209,10 +213,11 @@ function cartao(j){
 </details>`;
 }
 
+const mesesFechados = new Set(), mesesAbertos = new Set();   // escolhas de recolher/abrir feitas na tela
 function htmlJogos(vis){
   if (!vis.length) return '<p class="vazio-lista">Nenhum jogo com esses filtros.</p>';
   let ord = est.recentes ? [...vis].reverse() : vis;
-  const corte = est.busca && ord.length > est.mostrar;
+  const corte = (est.busca || est.escopo === 'tudo') && ord.length > est.mostrar;
   if (corte) ord = ord.slice(0, est.mostrar);
   const grupos = [];
   for (const j of ord) {
@@ -222,7 +227,11 @@ function htmlJogos(vis){
   }
   return grupos.map(g => {
     const m = campanha(g.js);
-    return `<h2>${g.k}<small>${g.js.length} jogo${g.js.length > 1 ? 's' : ''} · ${m.V}V ${m.E}E ${m.D}D</small></h2>` + g.js.map(cartao).join('');
+    // Cada mês pode ser recolhido clicando no título. Em "Total" os meses começam recolhidos.
+    const fechado = mesesAbertos.has(g.k) ? false : mesesFechados.has(g.k) || (est.escopo === 'tudo' && !est.busca);
+    return `<section class="mes${fechado ? ' fechado' : ''}" data-k="${esc(g.k)}"><h2><button type="button" class="mes-bt" aria-expanded="${!fechado}">`
+      + `<span><span class="seta-mes" aria-hidden="true">▾</span>${g.k}</span><small>${g.js.length} jogo${g.js.length > 1 ? 's' : ''} · ${m.V}V ${m.E}E ${m.D}D · ${m.GP}–${m.GC}</small></button></h2>`
+      + `<div class="mes-jogos">${g.js.map(cartao).join('')}</div></section>`;
   }).join('') + (corte ? `<button class="bt mais" id="mais">Mostrar mais (${vis.length - est.mostrar} restantes)</button>` : '');
 }
 
@@ -302,6 +311,17 @@ function atualizarCompeticoes(lista){
   $('comp').value = est.comp;
 }
 
+// No "Total": no lugar dos quadradinhos, uma etiqueta por temporada (clique para abrir o ano)
+function resumoAnos(vis){
+  if (est.busca) return '';
+  const por = {};
+  for (const j of vis) (por[j.ano] ??= []).push(j);
+  return Object.keys(por).sort((a,b) => b - a).map(a => {
+    const c = campanha(por[a]);
+    return `<button type="button" class="ano-res" data-ano="${a}" title="Abrir a temporada ${a}"><b>${a}</b> <span class="ved">${c.V}V ${c.E}E ${c.D}D · </span>${c.ap}%</button>`;
+  }).join('');
+}
+
 function desenhar(){
   document.querySelector('.temporadas').hidden = !jogos.length;
   if (!jogos.length) { desenharVazio(); return; }
@@ -310,14 +330,14 @@ function desenhar(){
   atualizarCompeticoes(b);
   const vis = b.filter(passa);
   const c = campanha(vis);
-  const tudo = est.visao === 'jogos' ? !!est.busca : est.escopo === 'tudo';
+  const tudo = !!est.busca || est.escopo === 'tudo';
   $('sub').textContent = tudo
     ? (est.busca ? `Busca por “${est.busca}” em ${anos[0]}–${anos.at(-1)} · ${vis.length} jogos` : `Toda a história · ${anos[0]}–${anos.at(-1)} · ${vis.length} jogos`)
     : `Temporada ${est.ano} · ${vis.length} jogo${vis.length === 1 ? '' : 's'}${est.comp ? ' · ' + est.comp : ''}`;
   $('resumo').innerHTML = [[c.J,'jogos'],[c.V,'vitórias'],[c.E,'empates'],[c.D,'derrotas'],[`${c.GP.toLocaleString('pt-BR')}–${c.GC.toLocaleString('pt-BR')}`,'gols'],[c.ap + '%','aproveitamento']]
     .map(([n,l]) => `<div><span class="num">${typeof n === 'number' ? n.toLocaleString('pt-BR') : n}</span><small>${l}</small></div>`).join('');
   const cor = {V:'var(--v)',E:'#8b8580',D:'var(--red)',S:'#444'};
-  $('forma').innerHTML = tudo ? '' : vis.map(j => `<a href="#jogos" data-id="${esc(j.dom)}" style="background:${cor[j.res]}" title="${dataBR(j.d)} · ${esc(j.adv.curto)} ${j.res === 'S' ? '(sem placar)' : j.gp + '–' + j.gc}"></a>`).join('');
+  $('forma').innerHTML = tudo ? resumoAnos(vis) : vis.map(j => `<a href="#jogos" data-id="${esc(j.dom)}" style="background:${cor[j.res]}" title="${dataBR(j.d)} · ${esc(j.adv.curto)} ${j.res === 'S' ? '(sem placar)' : j.gp + '–' + j.gc}"></a>`).join('');
 
   for (const a of document.querySelectorAll('.abas a')) {
     if (a.getAttribute('href') === '#' + est.visao) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
@@ -380,19 +400,29 @@ $('ordem').addEventListener('click', () => { est.recentes = !est.recentes; salva
 $('abrir').addEventListener('click', e => {
   abertos = !abertos;
   document.querySelectorAll('details.jogo').forEach(d => d.open = abertos);
+  if (abertos) document.querySelectorAll('.mes.fechado').forEach(m => { m.classList.remove('fechado'); m.querySelector('.mes-bt').setAttribute('aria-expanded', true); mesesAbertos.add(m.dataset.k); mesesFechados.delete(m.dataset.k); });
   e.target.textContent = abertos ? '⊖ Fechar' : '⊕ Abrir';
 });
 $('lista').addEventListener('click', e => {
+  const mb = e.target.closest('.mes-bt');
+  if (mb) {
+    const sec = mb.closest('.mes'), k = sec.dataset.k, fechar = !sec.classList.contains('fechado');
+    sec.classList.toggle('fechado', fechar); mb.setAttribute('aria-expanded', !fechar);
+    (fechar ? mesesFechados : mesesAbertos).add(k); (fechar ? mesesAbertos : mesesFechados).delete(k);
+    return;
+  }
   if (e.target.id === 'mais') { est.mostrar += LIMITE_BUSCA; desenhar(); }
   if (e.target.id === 'rank-todos') { rankTodos = true; desenhar(); }
 });
 // Clicar num quadradinho da sequência vai para a aba Jogos e abre o jogo
 $('forma').addEventListener('click', e => {
+  const ano = e.target.closest('.ano-res');
+  if (ano) { est.ano = +ano.dataset.ano; est.escopo = 'ano'; limparBusca(); desenhar(); return; }
   const a = e.target.closest('a'); if (!a) return;
   e.preventDefault();
   if (est.visao !== 'jogos') { history.replaceState(null, '', '#jogos'); est.visao = 'jogos'; desenhar(); }
   const d = $(a.dataset.id);
-  if (d) { d.open = true; d.scrollIntoView({behavior:'smooth', block:'start'}); }
+  if (d) { d.closest('.mes')?.classList.remove('fechado'); d.open = true; d.scrollIntoView({behavior:'smooth', block:'start'}); }
 });
 
 // ---------- Ligação com o resto do site ----------
@@ -409,7 +439,7 @@ window.App = {
     if (est.visao !== 'jogos') { history.replaceState(null, '', '#jogos'); est.visao = 'jogos'; }
     desenhar();
     const d = $('j-' + jogo.id);
-    if (d) { d.open = true; d.scrollIntoView({behavior:'smooth', block:'center'}); }
+    if (d) { d.closest('.mes')?.classList.remove('fechado'); d.open = true; d.scrollIntoView({behavior:'smooth', block:'center'}); }
   },
   // Ferramentas para as outras abas e para o Arrumar dados
   util: {esc, semAcento, dataBR, corComp, compBase, campanha, time, escudo, gol, MESES,

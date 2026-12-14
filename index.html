@@ -38,14 +38,17 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800}
 .resumo div{display:grid}
 .resumo .num{font-size:34px;font-weight:700;line-height:1}
 .resumo small{color:#c9c4bf;font-size:13px}
-.forma{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px;max-width:70%}
+.forma{display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px;margin-top:16px;max-width:70%;min-height:56px}
+.ano-res{height:26px;padding:0 10px;border:1px solid #fff4;border-radius:999px;background:#fff1;color:#ddd;font-size:13px;cursor:pointer}
+.ano-res b{color:#fff;margin-right:4px}
+.ano-res:hover{border-color:#fff;background:#fff2}
 .forma a{width:16px;height:16px;border-radius:3px;display:block}
 .forma a:hover{transform:scale(1.25)}
 .instalar{position:absolute;top:14px;right:16px;z-index:2;height:36px;padding:0 14px;border:1px solid #fff6;border-radius:999px;background:#111c;color:#fff;font-weight:600;font-size:14px;cursor:pointer;backdrop-filter:blur(4px)}
 .instalar:hover{background:var(--red);border-color:var(--red)}
 .instalar[hidden]{display:none}
 @media(max-width:600px){.instalar{top:10px;right:10px;height:32px;padding:0 10px;font-size:13px}header:has(.instalar:not([hidden])) .topo{padding-top:44px}}
-@media(max-width:600px){header::after{width:30%;opacity:.5}.forma{max-width:100%}}
+@media(max-width:600px){header::after{width:30%;opacity:.5}.forma{max-width:100%;gap:3px;min-height:57px}.forma a{width:12px;height:12px;border-radius:2px}.ano-res .ved{display:none}}
 </style>
 <header>
   <button class="instalar" id="instalar" type="button" hidden title="Instalar o site como app no celular ou no computador">📲 Instalar app</button>
@@ -70,6 +73,8 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800}
 .anos button{height:38px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-weight:600}
 .anos button:hover:not(:disabled){border-color:var(--red)}
 .anos button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.anos button.total{font-family:"Barlow Condensed",sans-serif;font-size:17px;letter-spacing:.3px}
+.anos button.total[aria-pressed=false]{background:var(--card);border-style:dashed}
 .anos button:disabled{opacity:.35;cursor:default;text-decoration:line-through}
 @media(max-width:480px){.anos{grid-template-columns:repeat(5,1fr)}.anos button{font-size:15px}}
 </style>
@@ -127,6 +132,15 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800}
 
 <style>
 main{max-width:960px;margin:auto;padding:8px 16px 40px}
+.mes>h2{margin:22px 0 6px;display:block}
+.mes-bt{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;border-radius:6px}
+.mes-bt:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.mes-bt:hover .seta-mes{color:var(--red)}
+.seta-mes{display:inline-block;width:20px;vertical-align:.15em;font-size:14px;color:var(--mut);transition:transform .2s}
+.mes-bt small{font-family:Barlow,sans-serif;font-size:14px;color:var(--mut);font-weight:500}
+.mes.fechado .seta-mes{transform:rotate(-90deg)}
+.mes.fechado .mes-jogos{display:none}
+.mes.fechado>h2{margin-bottom:0;padding-bottom:6px;border-bottom:1px solid var(--line)}
 h2{font-size:21px;margin:22px 0 6px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 h2 small{font-family:Barlow,sans-serif;font-size:14px;color:var(--mut);font-weight:500}
 details.jogo{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--e);border-radius:10px;margin:6px 0;scroll-margin-top:120px;transition:border-color .15s}
@@ -395,15 +409,15 @@ dialog textarea{height:auto;min-height:92px;padding:8px 10px;resize:vertical}
 <div id="listas" hidden></div>
 
 <!-- O ?v= é a versão do site (js/versao.js): ao mudar, o navegador baixa os arquivos novos -->
-<script src="dados/jogos.js?v=1.2"></script>
-<script src="js/versao.js?v=1.2"></script>
-<script src="js/config.js?v=1.2"></script>
-<script src="js/planilha.js?v=1.2"></script>
-<script src="js/banco.js?v=1.2"></script>
-<script src="js/app.js?v=1.2"></script>
-<script src="js/estatisticas.js?v=1.2"></script>
-<script src="js/editar.js?v=1.2"></script>
-<script src="js/arrumar.js?v=1.2"></script>
-<script src="js/instalar.js?v=1.2"></script>
+<script src="dados/jogos.js?v=1.3"></script>
+<script src="js/versao.js?v=1.3"></script>
+<script src="js/config.js?v=1.3"></script>
+<script src="js/planilha.js?v=1.3"></script>
+<script src="js/banco.js?v=1.3"></script>
+<script src="js/app.js?v=1.3"></script>
+<script src="js/estatisticas.js?v=1.3"></script>
+<script src="js/editar.js?v=1.3"></script>
+<script src="js/arrumar.js?v=1.3"></script>
+<script src="js/instalar.js?v=1.3"></script>
 </body>
 </html>

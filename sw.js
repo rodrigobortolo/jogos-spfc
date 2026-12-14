@@ -2,7 +2,7 @@
 // Arquivos do site: busca primeiro na internet (para pegar versões novas) e usa a cópia guardada se estiver offline.
 // Bibliotecas e fontes de fora (jsdelivr, Google Fonts): usa a cópia guardada, que não muda.
 // Os jogos da nuvem (Supabase) não passam por aqui: o site já guarda a última cópia por conta própria.
-const CACHE = 'jogos-spfc-v1.2';
+const CACHE = 'jogos-spfc-v1.3';
 const BASICOS = ['./', 'index.html', 'manifest.webmanifest', 'icones/icone-192.png'];
 
 self.addEventListener('install', e => {
