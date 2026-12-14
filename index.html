@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jogos do São Paulo</title>
 <meta name="claude:search" content="Todos os jogos do São Paulo Futebol Clube desde 1930, lidos de uma planilha. Escolha a temporada por década e ano; cada jogo aparece como um placar com escudos e, ao clicar, abre os autores dos gols, técnico e local. Busca em toda a história, filtros por competição, mando e resultado, e abas de artilheiros e técnicos por temporada ou de todos os tempos.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#111111">
+<link rel="icon" type="image/png" href="icones/favicon.png">
+<link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jogos SPFC">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -33,9 +41,14 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800}
 .forma{display:flex;flex-wrap:wrap;gap:4px;margin-top:16px;max-width:70%}
 .forma a{width:16px;height:16px;border-radius:3px;display:block}
 .forma a:hover{transform:scale(1.25)}
+.instalar{position:absolute;top:14px;right:16px;z-index:2;height:36px;padding:0 14px;border:1px solid #fff6;border-radius:999px;background:#111c;color:#fff;font-weight:600;font-size:14px;cursor:pointer;backdrop-filter:blur(4px)}
+.instalar:hover{background:var(--red);border-color:var(--red)}
+.instalar[hidden]{display:none}
+@media(max-width:600px){.instalar{top:10px;right:10px;height:32px;padding:0 10px;font-size:13px}header:has(.instalar:not([hidden])) .topo{padding-top:44px}}
 @media(max-width:600px){header::after{width:30%;opacity:.5}.forma{max-width:100%}}
 </style>
 <header>
+  <button class="instalar" id="instalar" type="button" hidden title="Instalar o site como app no celular ou no computador">📲 Instalar app</button>
   <div class="topo">
     <h1>Jogos do São Paulo</h1>
     <p class="sub" id="sub">Carregando os jogos…</p>
@@ -47,19 +60,23 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800}
 <style>
 .temporadas{background:var(--card);border-bottom:1px solid var(--line)}
 .temporadas>div{max-width:960px;margin:auto;padding:8px 16px}
-.linha-anos{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin;align-items:center}
-.linha-anos .grupo{display:flex;gap:6px;flex:none}
-.linha-anos .sep{flex:none;width:1px;height:26px;background:var(--line);margin:0 4px}
-.linha-anos button{flex:none;height:38px;min-width:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-weight:600}
-.linha-anos button:hover:not(:disabled){border-color:var(--red)}
-.linha-anos button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
-.linha-anos button:disabled{opacity:.35;cursor:default;text-decoration:line-through}
-.decadas button{background:none;font-family:"Barlow Condensed",sans-serif;font-size:18px}
+.decadas{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:8px;margin-bottom:8px;border-bottom:1px dashed var(--line)}
+.decadas::-webkit-scrollbar{display:none}
+.decadas[hidden]{display:none}
+.decadas button{flex:none;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:none;cursor:pointer;font:700 17px/1 "Barlow Condensed",sans-serif;color:var(--mut)}
+.decadas button:hover{border-color:var(--ink);color:var(--ink)}
 .decadas button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.anos{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px}
+.anos button{height:38px;padding:0 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;font-weight:600}
+.anos button:hover:not(:disabled){border-color:var(--red)}
+.anos button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.anos button:disabled{opacity:.35;cursor:default;text-decoration:line-through}
+@media(max-width:480px){.anos{grid-template-columns:repeat(5,1fr)}.anos button{font-size:15px}}
 </style>
 <nav class="temporadas" aria-label="Temporadas">
   <div>
-    <div class="linha-anos"><span class="grupo decadas" id="decadas"></span><span class="sep" id="sep-dec"></span><span class="grupo" id="anos"></span></div>
+    <div class="decadas" id="decadas" role="group" aria-label="Décadas"></div>
+    <div class="anos" id="anos" role="group" aria-label="Anos"></div>
   </div>
 </nav>
 
@@ -310,6 +327,30 @@ dialog textarea{height:auto;min-height:92px;padding:8px 10px;resize:vertical}
   </form>
 </dialog>
 
+<dialog id="dlg-instalar">
+  <form method="dialog">
+    <h2>📲 Instalar o app</h2>
+    <div id="inst-ios">
+      <p>No iPhone ou iPad, use o <b>Safari</b>:</p>
+      <ol>
+        <li>Toque em <b>Compartilhar</b> (o quadrado com a seta para cima ⬆️).</li>
+        <li>Role e escolha <b>Adicionar à Tela de Início</b>.</li>
+        <li>Toque em <b>Adicionar</b>. O ícone <b>Jogos SPFC</b> aparece junto com os outros apps.</li>
+      </ol>
+    </div>
+    <div id="inst-outro">
+      <p>No Android, use o <b>Chrome</b>:</p>
+      <ol>
+        <li>Toque no menu <b>⋮</b> (canto de cima).</li>
+        <li>Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</li>
+        <li>Confirme. O ícone <b>Jogos SPFC</b> aparece na tela inicial.</li>
+      </ol>
+      <p>No computador (Chrome ou Edge), clique no ícone de instalar na barra de endereço ou no menu ⋮ → <b>Instalar</b>.</p>
+    </div>
+    <p style="color:var(--mut);font-size:14px;margin:0">O app abre em tela cheia, sem a barra do navegador, e mostra os últimos jogos carregados mesmo sem internet.</p>
+    <div style="display:flex;justify-content:flex-end"><button class="bt" value="ok">Entendi</button></div>
+  </form>
+</dialog>
 <dialog id="dlg-entrar">
   <form id="form-entrar" method="dialog" novalidate>
     <h2>Entrar</h2>
@@ -354,14 +395,15 @@ dialog textarea{height:auto;min-height:92px;padding:8px 10px;resize:vertical}
 <div id="listas" hidden></div>
 
 <!-- O ?v= é a versão do site (js/versao.js): ao mudar, o navegador baixa os arquivos novos -->
-<script src="dados/jogos.js?v=1.1"></script>
-<script src="js/versao.js?v=1.1"></script>
-<script src="js/config.js?v=1.1"></script>
-<script src="js/planilha.js?v=1.1"></script>
-<script src="js/banco.js?v=1.1"></script>
-<script src="js/app.js?v=1.1"></script>
-<script src="js/estatisticas.js?v=1.1"></script>
-<script src="js/editar.js?v=1.1"></script>
-<script src="js/arrumar.js?v=1.1"></script>
+<script src="dados/jogos.js?v=1.2"></script>
+<script src="js/versao.js?v=1.2"></script>
+<script src="js/config.js?v=1.2"></script>
+<script src="js/planilha.js?v=1.2"></script>
+<script src="js/banco.js?v=1.2"></script>
+<script src="js/app.js?v=1.2"></script>
+<script src="js/estatisticas.js?v=1.2"></script>
+<script src="js/editar.js?v=1.2"></script>
+<script src="js/arrumar.js?v=1.2"></script>
+<script src="js/instalar.js?v=1.2"></script>
 </body>
 </html>

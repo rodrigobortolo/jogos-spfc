@@ -116,7 +116,7 @@ function desenharTemporadas(){
   const decadas = [...new Set(anos.map(a => Math.floor(a / 10) * 10))];
   $('decadas').innerHTML = decadas.map(d => `<button data-dec="${d}" aria-pressed="${d === dec}">${String(d).slice(2)}'s</button>`).join('');
   // Com uma década só, a fileira de décadas não ajuda: fica só a dos anos
-  $('decadas').hidden = $('sep-dec').hidden = decadas.length < 2;
+  $('decadas').hidden = decadas.length < 2;
   let h = '';
   for (let a = dec; a < dec + 10; a++) {
     const tem = porAno[a];
@@ -124,9 +124,9 @@ function desenharTemporadas(){
     h += `<button data-ano="${a}" aria-pressed="${a === est.ano && !est.busca}" ${tem ? '' : 'disabled title="Nenhum jogo cadastrado"'}>${a}</button>`;
   }
   $('anos').innerHTML = h;
-  // Centraliza o ano escolhido na fileira (só rolagem lateral: a página não pode pular)
-  const linha = $('anos').parentElement, sel = $('anos').querySelector('[aria-pressed=true]');
-  if (sel) linha.scrollLeft = sel.offsetLeft - linha.offsetLeft - (linha.clientWidth - sel.offsetWidth) / 2;
+  // Mostra a década escolhida na fileira de décadas (só rolagem lateral: a página não pode pular)
+  const fila = $('decadas'), sel = fila.querySelector('[aria-pressed=true]');
+  if (sel && !fila.hidden) fila.scrollLeft = sel.offsetLeft - fila.offsetLeft - (fila.clientWidth - sel.offsetWidth) / 2;
 }
 $('decadas').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;

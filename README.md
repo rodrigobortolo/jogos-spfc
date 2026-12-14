@@ -20,6 +20,10 @@ js/app.js           a tela: temporadas, jogos, artilheiros e técnicos
 js/estatisticas.js  aba Estatísticas (campanha, sequências, adversários, estádios, ano a ano)
 js/editar.js        inserir, editar e apagar (com Desfazer), entrar, importar e exportar (Excel e JSON)
 js/arrumar.js       Arrumar dados: nomes parecidos, jogos sem placar, gols que não batem, escudos que faltam
+js/instalar.js      app para celular: botão "📲 Instalar app" e registro do service worker
+sw.js               service worker: guarda os arquivos para o app abrir sem internet
+manifest.webmanifest nome, ícones e cores do app
+icones/             ícones do app (192, 512, máscara, iPhone e favicon)
 dados/jogos.js      os jogos convertidos das planilhas (gerado pelo gerar-dados.js, não edite à mão)
 supabase/jogos.sql  tabela e regras de segurança da nuvem
 escudos/            logos dos times (opcional)
@@ -30,6 +34,14 @@ Os arquivos de `js/` são carregados **em ordem** (veja o fim do `index.html`).
 
 **Ao publicar uma versão nova:** aumente `numero` e `data` em `js/versao.js` (e escreva as novidades) e troque o
 `?v=...` dos `<script>` no fim do `index.html` pelo mesmo número. Assim o navegador baixa todos os arquivos novos juntos.
+
+## App no celular
+
+O botão **📲 Instalar app** (canto de cima) instala o site como app.
+No Android (Chrome) abre a janela de instalação; no iPhone (Safari) mostra o passo a passo
+(Compartilhar → Adicionar à Tela de Início). Depois de instalado o botão some.
+O app abre em tela cheia e mostra os últimos jogos carregados mesmo sem internet.
+Ao publicar uma versão nova, troque também o nome do cache em `sw.js` (`jogos-spfc-v1.2`).
 
 ## Nuvem (Supabase) – para editar pelo celular e pelo computador
 
