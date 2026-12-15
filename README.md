@@ -18,6 +18,7 @@ js/planilha.js      lê as planilhas (descobre as colunas pela linha de títulos
 js/banco.js         onde os jogos ficam: nuvem (Supabase) ou só no navegador
 js/app.js           a tela: temporadas, jogos, artilheiros e técnicos
 js/estatisticas.js  aba Estatísticas (campanha, sequências, adversários, estádios, ano a ano)
+js/conferencia.js   aba Conferência: cada temporada comparada com a RSSSF, notas da revisão e jogos com observação
 js/editar.js        inserir, editar e apagar (com Desfazer), entrar, importar e exportar (Excel e JSON)
 js/arrumar.js       Arrumar dados: nomes parecidos, jogos sem placar, gols que não batem, escudos que faltam
 js/instalar.js      app para celular: botão "📲 Instalar app" e registro do service worker
@@ -25,7 +26,9 @@ sw.js               service worker: guarda os arquivos para o app abrir sem inte
 manifest.webmanifest nome, ícones e cores do app
 icones/             ícones do app (192, 512, máscara, iPhone e favicon)
 dados/jogos.js      os jogos convertidos das planilhas (gerado pelo gerar-dados.js, não edite à mão)
+dados/revisao.js    números da RSSSF por temporada e notas da revisão da história (1930–2025)
 supabase/jogos.sql  tabela e regras de segurança da nuvem
+supabase/escudos.sql tabela dos escudos enviados pelo site (opcional)
 escudos/            logos dos times (opcional)
 gerar-dados.js      converte as planilhas em dados/jogos.js
 ```
@@ -69,7 +72,12 @@ Sem a nuvem configurada, o site funciona igual, mas as alterações ficam só no
 
 - **＋ Novo jogo** (ao lado dos filtros) ou **✏️ Editar** dentro de cada jogo aberto.
 - Gols: um por linha. `Calleri (2)` = dois gols; `Fulano ©` = gol contra a favor.
-- Pênaltis: abra "Decidido nos pênaltis" e preencha os dois lados.
+  O tempo vai depois do nome: `Calleri 10' 55'` (dois gols), `Luciano 45+2'`, `Rogério Ceni 30' (pên.)`.
+- Observações: texto livre que aparece dentro do jogo e entra na busca.
+- Pênaltis: abra "Decidido nos pênaltis", preencha o placar e, se souber, os batedores de cada lado na ordem,
+  marcando ✓ (converteu) ou ✗ (perdeu). Com o placar em branco, ele é contado pelos batedores.
+- Escudo: **📷 Escolher escudo** e escolha entre *todos os jogos contra este time* ou *só neste jogo*.
+  A imagem é reduzida para 120 px. Para "todos os jogos" na nuvem, rode antes o `supabase/escudos.sql`.
 - Depois de salvar ou apagar aparece **Desfazer** por alguns segundos.
 
 ## Estatísticas e Arrumar dados
@@ -88,6 +96,18 @@ Sem a nuvem configurada, o site funciona igual, mas as alterações ficam só no
 - **⬇️ Exportar JSON**: cópia de segurança completa, com os identificadores de cada jogo.
 - **📂 Importar planilhas ou JSON**: lê uma ou várias planilhas (ou um JSON exportado) e envia para a nuvem
   (ou para o navegador). Jogos com o mesmo identificador (mesmo dia e mesma ordem no dia) são substituídos.
+  Com **Substituir as temporadas do arquivo** marcado, os jogos dessas temporadas que não vieram no arquivo são
+  apagados (evita repetidos quando uma data mudou). As outras temporadas não mudam.
+- A planilha tem também as colunas **Observações**, **Pênaltis SP** e **Pênaltis adversário**
+  (`Cicinho ✗; Grafite ✓`), e o tempo dos gols vai junto do nome (`Calleri (2) 10', 55'`).
+
+## Conferência (revisão da história)
+
+A aba **Conferência** compara cada temporada com a tabela ano a ano da RSSSF (números em `dados/revisao.js`):
+✔ confere, ⚠ difere (e quanto). Clicando no ano aparecem as notas da revisão e os jogos com observação.
+As mesmas marcas aparecem nas etiquetas dos anos em **Total** e numa caixa no alto de cada temporada.
+A revisão de dezembro de 2026 conferiu a lista do Almanaque do São Paulo (Alexandre da Costa, 2002) com a
+Wikipedia e a RSSSF; cada jogo incluído ou corrigido traz uma observação "Revisão: …".
 
 ## Atualizar o dados/jogos.js (opcional)
 

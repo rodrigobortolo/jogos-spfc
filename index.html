@@ -44,11 +44,19 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800}
 .ano-res:hover{border-color:#fff;background:#fff2}
 .forma a{width:16px;height:16px;border-radius:3px;display:block}
 .forma a:hover{transform:scale(1.25)}
+/* Temporada: 50 quadradinhos por fileira, ocupando a largura toda */
+.forma:not(.todos-anos){display:grid;grid-template-columns:repeat(50,minmax(0,1fr));gap:3px;max-width:100%;min-height:0;align-content:start}
+.forma:not(.todos-anos) a{width:auto;height:auto;aspect-ratio:1;border-radius:2px}
+/* Total: etiquetas das temporadas na largura toda (a parte de cima cresce quando abre todas) */
+.forma.todos-anos{max-width:100%}
+header:has(.forma.todos-anos .mais-anos[aria-expanded=true])::after{opacity:.2}
+.ano-res .rev{margin-left:5px;font-size:11px}.ano-res .rev.ok{color:#7ddc9f}.ano-res .rev.dif{color:#ffcf5a}
+.ano-res.mais-anos{background:#fff;color:#111;border-color:#fff;font-weight:700}
 .instalar{position:absolute;top:14px;right:16px;z-index:2;height:36px;padding:0 14px;border:1px solid #fff6;border-radius:999px;background:#111c;color:#fff;font-weight:600;font-size:14px;cursor:pointer;backdrop-filter:blur(4px)}
 .instalar:hover{background:var(--red);border-color:var(--red)}
 .instalar[hidden]{display:none}
 @media(max-width:600px){.instalar{top:10px;right:10px;height:32px;padding:0 10px;font-size:13px}header:has(.instalar:not([hidden])) .topo{padding-top:44px}}
-@media(max-width:600px){header::after{width:30%;opacity:.5}.forma{max-width:100%;gap:3px;min-height:57px}.forma a{width:12px;height:12px;border-radius:2px}.ano-res .ved{display:none}}
+@media(max-width:600px){header::after{width:30%;opacity:.5}.forma{max-width:100%;gap:3px;min-height:57px}.forma a{width:12px;height:12px;border-radius:2px}.ano-res .ved{display:none}.forma:not(.todos-anos){gap:1px;min-height:0}}
 </style>
 <header>
   <button class="instalar" id="instalar" type="button" hidden title="Instalar o site como app no celular ou no computador">📲 Instalar app</button>
@@ -110,7 +118,7 @@ h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0;font-weight:800}
 </style>
 <div class="barra">
   <nav class="abas" aria-label="Seções">
-    <a href="#jogos">Jogos</a><a href="#estatisticas">Estatísticas</a><a href="#artilheiros">Artilheiros</a><a href="#tecnicos">Técnicos</a>
+    <a href="#jogos">Jogos</a><a href="#estatisticas">Estatísticas</a><a href="#artilheiros">Artilheiros</a><a href="#tecnicos">Técnicos</a><a href="#conferencia" title="Pente fino: cada temporada comparada com a RSSSF">Conferência</a>
     <span class="esp"></span><button class="bt novo" id="novo" hidden>＋ Novo<span class="so-largo"> jogo</span></button>
   </nav>
   <div class="filtros">
@@ -180,6 +188,36 @@ details[open]>summary{padding-bottom:4px}
 .gols .bola{font-size:13px;margin:0 6px;letter-spacing:1px}
 .gols .gc,.gols .falta{color:var(--mut);font-size:12px}
 .gols .nada{color:var(--mut);font-size:14px}
+.gols .min{color:var(--mut);font-size:12px;white-space:nowrap}
+.obs{margin:6px 14px 0;padding:8px 12px;background:var(--soft);border-radius:8px;font-size:14px;line-height:1.4}
+.pens{margin:8px 14px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px}
+.pens-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin-bottom:6px}
+.pens-top>span:first-child{text-align:right}.pens-top b{font:700 16px "Barlow Condensed",sans-serif;white-space:nowrap}
+.bolas{display:inline-flex;gap:3px;vertical-align:middle;margin:0 4px}
+.bolas i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:700 11px sans-serif;color:#fff;font-style:normal}
+.bolas .ok{background:var(--v)}.bolas .erro{background:var(--red)}
+.serie{display:grid;grid-template-columns:30px minmax(0,1fr) 54px minmax(0,1fr);gap:8px;padding:4px 0;border-top:1px dashed var(--line);align-items:center}
+.serie>b{color:var(--mut);font-size:12px}
+.serie>span:nth-child(2){text-align:right}
+.serie .pl{text-align:center;font-weight:700}
+.serie small{display:block;font-size:11px}
+.serie .ok small{color:var(--v)}.serie .erro small{color:var(--red)}
+.serie.ap{color:var(--mut);font-size:12px}
+.classif{margin:6px 0 0;text-align:center;font-weight:700}
+.revisao{margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:14px}
+.revisao summary{cursor:pointer;font-weight:600}
+.revisao ul{margin:8px 0 0;padding-left:20px}
+.revisao .ok{color:var(--v)}.revisao .dif{color:#b7791f}
+.subst{display:block;margin:6px 0;font-size:14px}
+.link{border:0;background:none;padding:0;color:var(--blue);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
+.conf-txt{color:var(--mut);font-size:14px;margin:0 0 8px}
+.conf-filtro{display:flex;gap:6px;align-items:center;font-size:14px;margin:0 0 8px}
+.conf-tab td,.conf-tab th{white-space:nowrap}
+.conf-tab .sep{border-left:2px solid var(--line)}
+.conf-tab tr.dif .st{color:#b7791f;white-space:normal;min-width:180px}
+.conf-tab tr.ok .st{color:var(--v)}
+.conf-ano .st-tab{width:auto;margin:6px 0}
+.conf-sub{margin:16px 0 8px}
 .extra{border-top:1px dashed var(--line);margin:6px 14px 0;padding:8px 0 10px;font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:2px 0;justify-content:center;align-items:center}
 .extra>*+*::before{content:"·";margin:0 8px;color:var(--mut)}
 .extra b{color:var(--ink);font-weight:600}
@@ -306,6 +344,27 @@ dialog textarea{height:auto;min-height:92px;padding:8px 10px;resize:vertical}
 .botoes{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
 .botoes .apagar{margin-right:auto;color:var(--red)}
 @media(max-width:600px){.campos{grid-template-columns:minmax(0,1fr)}.placar-ed{grid-template-columns:minmax(0,1fr) 56px auto 56px minmax(0,1fr)}}
+.bt.pequeno{height:32px;padding:0 10px;font-size:13px;display:inline-flex;align-items:center;cursor:pointer}
+dialog label.bt{display:inline-flex;color:var(--ink)}
+.esc-ed{display:flex;gap:12px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.esc-ver{flex:none;width:56px;height:56px;display:grid;place-items:center}
+.esc-ver .esc{width:52px;height:52px;font-size:14px}
+.esc-info{display:grid;gap:6px;min-width:0}
+.esc-bts{display:flex;flex-wrap:wrap;gap:6px}
+.esc-alvo{display:flex;flex-wrap:wrap;gap:4px 14px}
+.esc-alvo label{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--ink)}
+.esc-alvo input{height:auto;width:auto}
+.batedores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+.batedores>div{display:grid;gap:4px;align-content:start}
+.batedores b{color:var(--ink)}
+.bat-lista{display:grid;gap:4px}
+.bat{display:grid;grid-template-columns:22px minmax(0,1fr) 40px 30px;gap:4px;align-items:center}
+.bat small{color:var(--mut);text-align:right}
+.bat input{height:36px}
+.bat .ok,.bat .erro{height:36px;border:0;border-radius:8px;color:#fff;font-size:18px;cursor:pointer}
+.bat .ok{background:var(--v)}.bat .erro{background:var(--red)}
+.bat .x{height:36px;border:0;background:none;color:var(--mut);font-size:18px;cursor:pointer}
+@media(max-width:600px){.batedores{grid-template-columns:minmax(0,1fr)}}
 </style>
 <dialog id="dlg-jogo">
   <form id="form-jogo" method="dialog" novalidate>
@@ -313,7 +372,21 @@ dialog textarea{height:auto;min-height:92px;padding:8px 10px;resize:vertical}
     <div class="campos">
       <label>Data *<input id="f-data" type="date" required></label>
       <label>Mando<select id="f-mando"><option value="C">Em casa</option><option value="F">Fora</option><option value="">Não informado</option></select></label>
-      <label class="largo">Adversário *<input id="f-adv" list="dl-times" autocomplete="off" required placeholder="Ex.: Corinthians, Guarani-SP, Boca Juniors-ARG"><span class="dica" id="f-esc"></span></label>
+      <label class="largo">Adversário *<input id="f-adv" list="dl-times" autocomplete="off" required placeholder="Ex.: Corinthians, Guarani-SP, Boca Juniors-ARG"></label>
+      <div class="largo esc-ed">
+        <span class="esc-ver" id="f-esc-ver"></span>
+        <div class="esc-info">
+          <span class="dica" id="f-esc"></span>
+          <div class="esc-bts">
+            <label class="bt pequeno">📷 Escolher escudo<input id="f-esc-arq" type="file" accept="image/*" hidden></label>
+            <button type="button" class="bt pequeno" id="f-esc-tirar" hidden>Tirar escudo enviado</button>
+          </div>
+          <div class="esc-alvo" id="f-esc-alvo" hidden>
+            <label><input type="radio" name="esc-alvo" value="time" checked> Usar em todos os jogos contra este time</label>
+            <label><input type="radio" name="esc-alvo" value="jogo"> Só neste jogo</label>
+          </div>
+        </div>
+      </div>
       <label class="largo">Competição<input id="f-comp" list="dl-comps" autocomplete="off" placeholder="Ex.: Brasileiro - 26ª"></label>
     </div>
     <div>
@@ -322,15 +395,20 @@ dialog textarea{height:auto;min-height:92px;padding:8px 10px;resize:vertical}
       </div>
       <details class="pen" id="f-pen"><summary>Decidido nos pênaltis</summary>
         <div class="placar-ed"><span>São Paulo</span><input id="f-pp" type="number" min="0" inputmode="numeric" aria-label="Pênaltis do São Paulo"><span>x</span><input id="f-pc" type="number" min="0" inputmode="numeric" aria-label="Pênaltis do adversário"><span id="f-adv-nome2">Adversário</span></div>
+        <div class="batedores">
+          <div><b>Batedores do São Paulo</b><span class="dica">na ordem das cobranças · clique em ✓/✗ para marcar se converteu</span><div id="f-bp" class="bat-lista"></div><button type="button" class="bt pequeno" data-bat="f-bp">+ batedor</button></div>
+          <div><b>Batedores do <span id="f-adv-nome3">adversário</span></b><span class="dica">na ordem das cobranças</span><div id="f-ba" class="bat-lista"></div><button type="button" class="bt pequeno" data-bat="f-ba">+ batedor</button></div>
+        </div>
       </details>
     </div>
     <div class="campos">
-      <label>Gols do São Paulo <span class="dica">um por linha · “Calleri (2)” = 2 gols · “Fulano (GC)” = gol contra</span><textarea id="f-gols"></textarea></label>
-      <label>Gols do adversário <span class="dica">um por linha</span><textarea id="f-sofr"></textarea></label>
+      <label>Gols do São Paulo <span class="dica">um por linha · tempo depois do nome: “Calleri 10' 55'” = 2 gols · “Luciano 45+2'” · “Fulano (GC)” = gol contra</span><textarea id="f-gols"></textarea></label>
+      <label>Gols do adversário <span class="dica">um por linha, com o tempo se souber: “Fulano 30'”</span><textarea id="f-sofr"></textarea></label>
       <label>Técnico<input id="f-tec" list="dl-tecnicos" autocomplete="off"></label>
       <label>Goleiro<input id="f-gol" list="dl-goleiros" autocomplete="off"></label>
       <label>Estádio<input id="f-est" list="dl-estadios" autocomplete="off"></label>
       <label>Cidade<input id="f-loc" list="dl-locais" autocomplete="off" placeholder="Ex.: São Paulo-SP"></label>
+      <label class="largo">Observações <span class="dica">curiosidades, expulsões, dúvidas sobre o jogo, de onde veio a informação…</span><textarea id="f-obs" rows="3"></textarea></label>
     </div>
     <p class="erro" id="f-erro" role="alert"></p>
     <div class="botoes">
@@ -409,15 +487,17 @@ dialog textarea{height:auto;min-height:92px;padding:8px 10px;resize:vertical}
 <div id="listas" hidden></div>
 
 <!-- O ?v= é a versão do site (js/versao.js): ao mudar, o navegador baixa os arquivos novos -->
-<script src="dados/jogos.js?v=1.3"></script>
-<script src="js/versao.js?v=1.3"></script>
-<script src="js/config.js?v=1.3"></script>
-<script src="js/planilha.js?v=1.3"></script>
-<script src="js/banco.js?v=1.3"></script>
-<script src="js/app.js?v=1.3"></script>
-<script src="js/estatisticas.js?v=1.3"></script>
-<script src="js/editar.js?v=1.3"></script>
-<script src="js/arrumar.js?v=1.3"></script>
-<script src="js/instalar.js?v=1.3"></script>
+<script src="dados/jogos.js?v=1.4"></script>
+<script src="dados/revisao.js?v=1.4"></script>
+<script src="js/versao.js?v=1.4"></script>
+<script src="js/config.js?v=1.4"></script>
+<script src="js/planilha.js?v=1.4"></script>
+<script src="js/banco.js?v=1.4"></script>
+<script src="js/app.js?v=1.4"></script>
+<script src="js/estatisticas.js?v=1.4"></script>
+<script src="js/conferencia.js?v=1.4"></script>
+<script src="js/editar.js?v=1.4"></script>
+<script src="js/arrumar.js?v=1.4"></script>
+<script src="js/instalar.js?v=1.4"></script>
 </body>
 </html>

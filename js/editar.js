@@ -42,7 +42,7 @@ function preencherSugestoes(){
   const n = App.nomes();
   const dl = (id, lista) => `<datalist id="${id}">${lista.slice(0, 1500).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
   $('listas').innerHTML = dl('dl-times', n.times) + dl('dl-comps', n.comps) + dl('dl-tecnicos', n.tecnicos)
-    + dl('dl-goleiros', n.goleiros) + dl('dl-estadios', n.estadios) + dl('dl-locais', n.locais);
+    + dl('dl-goleiros', n.goleiros) + dl('dl-estadios', n.estadios) + dl('dl-locais', n.locais) + dl('dl-jogadores', n.jogadores);
 }
 
 function abrirForm(jogo){
@@ -55,9 +55,14 @@ function abrirForm(jogo){
   $('f-data').value = j.d; $('f-mando').value = j.m; $('f-adv').value = j.a; $('f-comp').value = j.c;
   $('f-gp').value = j.gp ?? ''; $('f-gc').value = j.gc ?? ''; $('f-pp').value = j.pp ?? ''; $('f-pc').value = j.pc ?? '';
   $('f-pen').open = j.pp !== null;
-  $('f-gols').value = j.g.join('\n'); $('f-sofr').value = j.s.join('\n');
+  // Gols com o tempo depois do nome, um por linha: "Calleri (2) 10', 55'"
+  $('f-gols').value = j.g.map((x, i) => Planilha.juntarMinutos(x, (j.gt || [])[i])).join('\n');
+  $('f-sofr').value = j.s.map((x, i) => Planilha.juntarMinutos(x, (j.st || [])[i])).join('\n');
+  $('f-obs').value = j.o || '';
+  for (const [id, l] of [['f-bp', j.bp], ['f-ba', j.ba]]) { $(id).innerHTML = ''; for (const b of l || []) novaCobranca(id, b); }
+  escNovo = null; $('f-esc-arq').value = '';
   $('f-tec').value = j.t; $('f-gol').value = j.k; $('f-est').value = j.e; $('f-loc').value = j.l;
-  $('f-adv-nome').textContent = $('f-adv-nome2').textContent = j.a || 'Adversário';
+  nomeAdv(j.a);
   verEscudo();
   $('f-apagar').hidden = !jogo; $('f-apagar').dataset.confirmar = '';
   $('f-apagar').textContent = '🗑 Apagar';
@@ -65,14 +70,88 @@ function abrirForm(jogo){
   $('dlg-jogo').showModal();
   (jogo ? $('f-gp') : $('f-data')).focus();
 }
-$('f-adv').addEventListener('input', e => { $('f-adv-nome').textContent = $('f-adv-nome2').textContent = e.target.value || 'Adversário'; verEscudo(); });
+function nomeAdv(a){
+  $('f-adv-nome').textContent = $('f-adv-nome2').textContent = a || 'Adversário';
+  $('f-adv-nome3').textContent = a || 'adversário';
+}
+$('f-adv').addEventListener('input', e => { nomeAdv(e.target.value); verEscudo(); });
+
+// ---------- Batedores de pênaltis ----------
+function novaCobranca(lista, b = {n: '', ok: true}){
+  const div = document.createElement('div');
+  div.className = 'bat';
+  div.innerHTML = `<small></small><input class="bat-n" list="dl-jogadores" autocomplete="off" placeholder="Nome" value="${esc(b.n)}">`
+    + `<button type="button" class="${b.ok ? 'ok' : 'erro'}" title="Converteu? Clique para trocar">${b.ok ? '✓' : '✗'}</button>`
+    + `<button type="button" class="x" title="Tirar este batedor">×</button>`;
+  $(lista).appendChild(div);
+  numerar(lista);
+  return div;
+}
+const numerar = lista => [...$(lista).children].forEach((d, i) => d.querySelector('small').textContent = (i + 1) + 'ª');
+document.querySelector('.batedores').addEventListener('click', e => {
+  const add = e.target.closest('[data-bat]');
+  if (add) { novaCobranca(add.dataset.bat).querySelector('input').focus(); return; }
+  const linha = e.target.closest('.bat'); if (!linha) return;
+  const lista = linha.parentElement.id;
+  if (e.target.classList.contains('x')) { linha.remove(); numerar(lista); }
+  else if (e.target.matches('.ok, .erro')) {
+    const ok = e.target.classList.contains('erro');
+    e.target.className = ok ? 'ok' : 'erro'; e.target.textContent = ok ? '✓' : '✗';
+  }
+});
+const lerCobrancas = id => [...$(id).children].map(d => ({n: d.querySelector('.bat-n').value.trim(), ok: !!d.querySelector('.ok')})).filter(b => b.n);
+
+// ---------- Escudo do adversário ----------
+// escNovo: imagem escolhida agora (ou '' para tirar a enviada); null = não mexeu
+let escNovo = null;
+const alvoEscudo = () => document.querySelector('input[name="esc-alvo"]:checked').value;
+function mostrarEscudo(){
+  const nome = $('f-adv').value.trim();
+  const {time, escudo} = App.util;
+  const proprio = escNovo !== null ? escNovo : editando?.esc;
+  $('f-esc-ver').innerHTML = nome ? escudo(time(nome), proprio || null) : '';
+  const enviado = !!(proprio || Banco.escudos[nome]);
+  $('f-esc-tirar').hidden = !(escNovo === null ? enviado : escNovo);
+  $('f-esc-alvo').hidden = !escNovo;
+}
+// Reduz a imagem para no máximo 120 px (fica leve para guardar junto com os jogos)
+function reduzir(arquivo){
+  return new Promise((ok, erro) => {
+    const url = URL.createObjectURL(arquivo), img = new Image();
+    img.onload = () => {
+      const lado = 120, f = Math.min(1, lado / Math.max(img.naturalWidth || lado, img.naturalHeight || lado));
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round((img.naturalWidth || lado) * f)); c.height = Math.max(1, Math.round((img.naturalHeight || lado) * f));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/png'));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('não consegui abrir essa imagem')); };
+    img.src = url;
+  });
+}
+$('f-esc-arq').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { escNovo = await reduzir(f); $('f-erro').textContent = ''; verEscudo(); }
+  catch (err) { $('f-erro').textContent = err.message; }
+});
+$('f-esc-tirar').addEventListener('click', () => {
+  if (escNovo) escNovo = null;          // desiste da imagem recém-escolhida
+  else escNovo = '';                    // tira a que foi enviada antes
+  $('f-esc-arq').value = ''; verEscudo();
+});
+$('f-esc-alvo').addEventListener('change', verEscudo);
 
 // Mostra qual arquivo de escudo o adversário usa e se ele já está na pasta escudos/
 let esperaEscudo;
 function verEscudo(){
   clearTimeout(esperaEscudo);
   const nome = $('f-adv').value.trim(), dica = $('f-esc');
+  mostrarEscudo();
   if (!nome) { dica.textContent = ''; return; }
+  if (escNovo) { dica.textContent = alvoEscudo() === 'jogo' ? 'Novo escudo: vale só para este jogo' : `Novo escudo: vale para todos os jogos contra ${nome}`; return; }
+  if (escNovo === '') { dica.textContent = 'O escudo enviado será tirado ao salvar (volta o da pasta escudos/ ou a sigla)'; return; }
+  if (editando?.esc && editando.a === nome) { dica.textContent = 'Escudo enviado só para este jogo'; return; }
+  if (Banco.escudos[nome]) { dica.textContent = `Escudo enviado pelo site (vale para todos os jogos contra ${nome})`; return; }
   const nomes = App.arquivosEscudo(nome), pasta = App.pastaEscudos;
   dica.textContent = `Escudo: ${pasta}${nomes[0]}.png`;
   esperaEscudo = setTimeout(() => {
@@ -98,9 +177,28 @@ function lerForm(){
     d: $('f-data').value, c: $('f-comp').value.trim(), e: $('f-est').value.trim(), l: $('f-loc').value.trim(),
     m: $('f-mando').value, gp: numero($('f-gp').value), gc: numero($('f-gc').value),
     pp: $('f-pen').open ? numero($('f-pp').value) : null, pc: $('f-pen').open ? numero($('f-pc').value) : null,
-    a: $('f-adv').value.trim(), g: linhas($('f-gols').value), s: linhas($('f-sofr').value),
+    a: $('f-adv').value.trim(), g: [], s: [],
     t: $('f-tec').value.trim(), k: $('f-gol').value.trim()
   };
+  // Separa o tempo dos gols do nome ("Calleri 10' 55'" -> "Calleri (2)" e "10', 55'")
+  const gols = linhas($('f-gols').value).map(Planilha.separarMinutos), sofr = linhas($('f-sofr').value).map(Planilha.separarMinutos);
+  j.g = gols.map(x => x[0]); j.s = sofr.map(x => x[0]);
+  if (gols.some(x => x[1])) j.gt = gols.map(x => x[1]);
+  if (sofr.some(x => x[1])) j.st = sofr.map(x => x[1]);
+  const obs = $('f-obs').value.trim(); if (obs) j.o = obs;
+  if ($('f-pen').open) {
+    const bp = lerCobrancas('f-bp'), ba = lerCobrancas('f-ba');
+    if (bp.length) j.bp = bp;
+    if (ba.length) j.ba = ba;
+    // Placar dos pênaltis em branco: conta pelos batedores
+    if (j.pp === null && j.pc === null && (bp.length || ba.length)) { j.pp = bp.filter(b => b.ok).length; j.pc = ba.filter(b => b.ok).length; }
+    const conv = l => l.filter(b => b.ok).length;
+    if (bp.length && j.pp !== null && conv(bp) > j.pp) throw new Error(`Os batedores do São Paulo têm ${conv(bp)} cobranças convertidas, mas o placar dos pênaltis diz ${j.pp}.`);
+    if (ba.length && j.pc !== null && conv(ba) > j.pc) throw new Error(`Os batedores do adversário têm ${conv(ba)} cobranças convertidas, mas o placar dos pênaltis diz ${j.pc}.`);
+  }
+  // Escudo só deste jogo: continua com ele, a não ser que tenha sido trocado ou tirado
+  if (editando?.esc && editando.a === j.a && escNovo === null) j.esc = editando.esc;
+  if (escNovo && alvoEscudo() === 'jogo') j.esc = escNovo;
   if (!j.d) throw new Error('Preencha a data.');
   if (!j.a) throw new Error('Preencha o adversário.');
   if ((j.gp === null) !== (j.gc === null)) throw new Error('Preencha os dois lados do placar (ou deixe os dois vazios).');
@@ -125,6 +223,9 @@ $('form-jogo').addEventListener('submit', async e => {
   const antes = editando;
   $('f-salvar').disabled = true; $('f-erro').textContent = '';
   try {
+    // Escudo para todos os jogos contra o time: vai para a tabela de escudos (e sai do jogo)
+    if (escNovo && alvoEscudo() === 'time') await Banco.salvarEscudo(j.a, escNovo);
+    if (escNovo === '' && !editando?.esc && Banco.escudos[j.a]) await Banco.salvarEscudo(j.a, '');
     await Banco.salvar(j);
     $('dlg-jogo').close();
     App.recarregar(); App.irPara(j);
@@ -191,6 +292,19 @@ $('exportar-json').addEventListener('click', () => {
 });
 
 // Confere e completa os jogos de um JSON (aceita a lista pura ou {jogos: [...]})
+// Campos que só existem quando preenchidos: tempo dos gols, observações, batedores e escudo do jogo
+function opcionais(j){
+  const o = {}, txt = v => v == null ? '' : String(v).trim();
+  const tempos = (v, n) => Array.isArray(v) && v.some(x => txt(x)) ? Array.from({length: n}, (_, i) => txt(v[i])) : null;
+  const bat = v => Array.isArray(v) ? v.filter(b => txt(b?.n)).map(b => ({n: txt(b.n), ok: b.ok !== false})) : [];
+  const gt = tempos(j.gt, (j.g || []).length), st = tempos(j.st, (j.s || []).length);
+  if (gt) o.gt = gt; if (st) o.st = st;
+  if (txt(j.o)) o.o = txt(j.o);
+  if (bat(j.bp).length) o.bp = bat(j.bp);
+  if (bat(j.ba).length) o.ba = bat(j.ba);
+  if (/^data:image\//.test(txt(j.esc))) o.esc = txt(j.esc);
+  return o;
+}
 function lerJSON(texto){
   const dados = JSON.parse(texto);
   const lista = Array.isArray(dados) ? dados : dados?.jogos;
@@ -200,7 +314,8 @@ function lerJSON(texto){
   const arr = v => (Array.isArray(v) ? v : txt(v) ? [v] : []).map(txt).filter(Boolean);
   return lista.filter(j => /^\d{4}-\d{2}-\d{2}$/.test(txt(j?.d)) && txt(j?.a)).map(j => ({
     id: txt(j.id), d: txt(j.d), c: txt(j.c), e: txt(j.e), l: txt(j.l), m: ['C', 'F'].includes(j.m) ? j.m : '',
-    gp: num(j.gp), gc: num(j.gc), pp: num(j.pp), pc: num(j.pc), a: txt(j.a), g: arr(j.g), s: arr(j.s), t: txt(j.t), k: txt(j.k)
+    gp: num(j.gp), gc: num(j.gc), pp: num(j.pp), pc: num(j.pc), a: txt(j.a), g: arr(j.g), s: arr(j.s), t: txt(j.t), k: txt(j.k),
+    ...opcionais(j)
   }));
 }
 // Jogos sem identificador ganham data + próximo número livre do dia
@@ -231,25 +346,29 @@ $('arq').addEventListener('change', async e => {
     if (!importados.length) throw new Error('não achei jogos (na planilha falta a linha de títulos com "Data", "São Paulo" e "Adversário"; no JSON, a lista de jogos)');
     const anos = [importados[0].d.slice(0,4), importados.at(-1).d.slice(0,4)];
     const onde = Banco.modo === 'nuvem' ? 'para a nuvem' : 'para este navegador';
-    aviso(`${importados.length.toLocaleString('pt-BR')} jogos lidos (${anos[0]}–${anos[1]}). Jogos com o mesmo identificador (mesmo dia e mesma ordem no dia) serão substituídos pelos do arquivo.
+    const sobra = Banco.sobrando(importados).length;
+    const qtdAnos = new Set(importados.map(j => j.d.slice(0, 4))).size;
+    aviso(`${importados.length.toLocaleString('pt-BR')} jogos lidos (${anos[0]}–${anos[1]}, ${qtdAnos} temporada${qtdAnos > 1 ? 's' : ''}). Jogos com o mesmo identificador (mesmo dia e mesma ordem no dia) serão substituídos pelos do arquivo.
+      ${sobra ? `<label class="subst"><input type="checkbox" id="substituir" checked> Substituir as temporadas do arquivo: apagar os <b>${sobra.toLocaleString('pt-BR')}</b> jogos dessas temporadas que já estão no site e não vieram no arquivo (evita jogos repetidos quando uma data mudou). Temporadas fora do arquivo não mudam.</label>` : ''}
       <button class="bt forte" id="confirmar-import">Enviar ${onde}</button><button class="bt" id="cancelar-import">Cancelar</button>`);
   } catch (err) { aviso('Erro: ' + esc(err.message)); }
 });
 $('aviso').addEventListener('click', async e => {
   if (e.target.id === 'cancelar-import') { importados = null; aviso(''); }
   if (e.target.id === 'confirmar-import' && importados) {
-    const lista = importados; importados = null;
-    await enviar(lista);
+    const lista = importados, substituir = !!$('substituir')?.checked; importados = null;
+    await enviar(lista, substituir);
   }
 });
 $('faixa').addEventListener('click', async e => {
   if (e.target.id === 'enviar-inicial') await enviar((window.JOGOS || []).slice());
 });
-async function enviar(lista){
+async function enviar(lista, substituir = false){
   try {
-    await Banco.enviarTudo(lista, (feito, total) => aviso(`Enviando… ${feito.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} jogos`));
+    const sobra = substituir ? Banco.sobrando(lista).length : 0;
+    await Banco.enviarTudo(lista, (feito, total) => aviso(`Enviando… ${feito.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`), substituir);
     App.recarregar();
-    aviso(`✔ ${lista.length.toLocaleString('pt-BR')} jogos enviados.`);
+    aviso(`✔ ${lista.length.toLocaleString('pt-BR')} jogos enviados.` + (sobra ? ` ${sobra.toLocaleString('pt-BR')} jogos antigos dessas temporadas apagados.` : ''));
   } catch (err) { aviso('Erro ao enviar: ' + esc(err.message)); }
 }
 

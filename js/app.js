@@ -23,7 +23,7 @@ const COMPS = [['paulista','#1d4fb8'],['brasileir','#0a7d3b'],['libertadores','#
   ['sul','#c25e00'],['rio-sao paulo','#0d80bf'],['mundial','#b8860b'],['intercontinental','#b8860b'],['amistoso','#8b8580']];
 const DIAS = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-const VISOES = ['jogos','estatisticas','artilheiros','tecnicos'];
+const VISOES = ['jogos','estatisticas','artilheiros','tecnicos','conferencia'];
 // Outras abas (como Estatísticas) se registram aqui, em arquivos próprios: Visoes.nome = lista => html
 const Visoes = window.Visoes = {};
 const LIMITE_BUSCA = 150;
@@ -73,8 +73,8 @@ function preparar(lista){
   jogos = lista.map(j => {
     const res = j.gp === null || j.gc === null ? 'S' : j.gp > j.gc ? 'V' : j.gp < j.gc ? 'D' : 'E';
     const o = {...j, dom:'j-' + j.id, ano:+j.d.slice(0,4), mes:+j.d.slice(5,7) - 1, res, cb:compBase(j.c), adv:time(j.a),
-      golsSP:j.g.map(gol), golsAdv:j.s.map(gol)};
-    o.busca = semAcento([j.a, j.e, j.l, j.c, j.t, j.k, ...j.g, ...j.s].join(' '));
+      golsSP:j.g.map((s,i) => ({...gol(s), min:(j.gt || [])[i] || ''})), golsAdv:j.s.map((s,i) => ({...gol(s), min:(j.st || [])[i] || ''}))};
+    o.busca = semAcento([j.a, j.e, j.l, j.c, j.t, j.k, j.o, ...j.g, ...j.s, ...(j.bp || []).map(b => b.n), ...(j.ba || []).map(b => b.n)].join(' '));
     return o;
   });
   porAno = {};
@@ -150,8 +150,13 @@ const circulo = t => `<span class="esc" style="background:linear-gradient(135deg
 const semImagem = new Set();
 const achado = {};   // time -> arquivo de escudo que funcionou (para não procurar de novo)
 const tentativas = t => t.cands.flatMap(c => EXTENSOES.map(x => PASTA_ESCUDOS + c + '.' + x));
-const escudo = t => semImagem.has(t.arq) ? circulo(t)
-  : `<img class="esc" alt="" loading="lazy" src="${achado[t.arq] || tentativas(t)[0]}" data-i="0" data-time="${esc(t.nome)}">`;
+// Ordem do escudo: o que foi posto só neste jogo → o enviado para o time (Banco.escudos) → arquivo da pasta escudos/ → sigla
+const escudo = (t, proprio) => {
+  const img = proprio || Banco.escudos?.[t.nome];
+  if (img) return `<img class="esc" alt="" src="${esc(img)}">`;
+  return semImagem.has(t.arq) ? circulo(t)
+    : `<img class="esc" alt="" loading="lazy" src="${achado[t.arq] || tentativas(t)[0]}" data-i="0" data-time="${esc(t.nome)}">`;
+};
 // Escudo não encontrado: tenta o próximo nome/extensão; sem nenhum, troca pelo escudo desenhado com a sigla
 document.addEventListener('error', e => {
   const img = e.target;
@@ -176,10 +181,32 @@ function listaGols(gols, total, lado){
   if (!gols.length) return `<ul class="${lado}">${total ? `<li class="nada">${total} gol${total > 1 ? 's' : ''} sem autor</li>` : ''}</ul>`;
   const bola = q => `<span class="bola" aria-label="${q} gol${q > 1 ? 's' : ''}">${q > 3 ? '⚽×' + q : '⚽'.repeat(q)}</span>`;
   const itens = gols.map(g => {
-    const nome = esc(g.nome) + (g.gc ? ' <span class="gc">(GC)</span>' : '');
+    const nome = esc(g.nome) + (g.gc ? ' <span class="gc">(GC)</span>' : '') + (g.min ? ` <span class="min">${esc(g.min)}</span>` : '');
     return `<li>${lado === 'casa' ? nome + bola(g.qtd) : bola(g.qtd) + nome}</li>`;
   }).join('');
   return `<ul class="${lado}">${itens}${total > soma ? `<li class="falta">+${total - soma} sem autor</li>` : ''}</ul>`;
+}
+
+// Disputa de pênaltis: bolinhas ✓/✗, série a série com o placar andando, e aproveitamento
+function disputa(j, A, B, ba, bb, pa, pb){
+  if (!ba.length && !bb.length) return '';
+  const nome = t => esc(t === SP ? 'São Paulo' : t.curto);
+  const bolas = l => l.map(b => `<i class="${b.ok ? 'ok' : 'erro'}" title="${esc(b.n)}: ${b.ok ? 'convertido' : 'perdido'}">${b.ok ? '✓' : '✗'}</i>`).join('');
+  let a = 0, b = 0;
+  const linhas = Array.from({length: Math.max(ba.length, bb.length)}, (_, i) => {
+    const x = ba[i], y = bb[i];
+    if (x?.ok) a++; if (y?.ok) b++;
+    const cel = k => k ? `<span class="${k.ok ? 'ok' : 'erro'}">${esc(k.n)} <small>${k.ok ? 'convertido' : 'perdido'}</small></span>` : '<span></span>';
+    return `<div class="serie"><b>${i + 1}ª</b>${cel(x)}<span class="pl">${a} × ${b}</span>${cel(y)}</div>`;
+  }).join('');
+  const ap = l => l.length ? Math.round(100 * l.filter(k => k.ok).length / l.length) + '%' : '–';
+  const venceu = pa > pb ? A : pb > pa ? B : null;
+  return `<div class="pens">
+    <div class="pens-top"><span>${nome(A)} <span class="bolas">${bolas(ba)}</span></span><b>Pênaltis ${pa ?? a} × ${pb ?? b}</b><span><span class="bolas">${bolas(bb)}</span> ${nome(B)}</span></div>
+    ${linhas}
+    <div class="serie ap"><b></b><span>Aproveitamento ${ap(ba)}</span><span class="pl"></span><span>Aproveitamento ${ap(bb)}</span></div>
+    ${venceu ? `<p class="classif">${nome(venceu)} venceu nos pênaltis</p>` : ''}
+  </div>`;
 }
 
 function cartao(j){
@@ -188,6 +215,8 @@ function cartao(j){
   const [ga, gb] = fora ? [j.gc, j.gp] : [j.gp, j.gc];
   const [la, lb] = fora ? [j.golsAdv, j.golsSP] : [j.golsSP, j.golsAdv];
   const [pa, pb] = fora ? [j.pc, j.pp] : [j.pp, j.pc];
+  const [ba, bb] = fora ? [j.ba || [], j.bp || []] : [j.bp || [], j.ba || []];
+  const [ea, eb] = fora ? [j.esc, null] : [null, j.esc];
   const dt = new Date(j.ano, j.mes, +j.d.slice(8,10));
   const pen = pa !== null && pb !== null ? `<small>pênaltis ${pa} × ${pb}</small>` : '';
   const placar = j.res === 'S' ? '<div class="placar vazio">sem placar</div>' : `<div class="placar">${ga}<i>×</i>${gb}${pen}</div>`;
@@ -197,12 +226,14 @@ function cartao(j){
     <div class="meta"><span>${j.e ? `<b>${esc(j.e)}</b> · ` : ''}${DIAS[dt.getDay()]}, ${dataBR(j.d)}</span>
       <span class="dir"><span class="comp" title="${esc(j.c)}"><span class="cor" style="background:${corComp(j.c)}"></span><span class="txt">${esc(j.c)}</span></span><span class="rb ${j.res}" title="${NOME_RES[j.res]}" aria-label="${NOME_RES[j.res]}">${j.res === 'S' ? '?' : j.res}</span><span class="seta" aria-hidden="true">▾</span></span></div>
     <div class="linha">
-      <div class="time casa">${nomeTime(A, true)}${escudo(A)}</div>
+      <div class="time casa">${nomeTime(A, true)}${escudo(A, ea)}</div>
       ${placar}
-      <div class="time">${escudo(B)}${nomeTime(B, false)}</div>
+      <div class="time">${escudo(B, eb)}${nomeTime(B, false)}</div>
     </div>
   </summary>
   <div class="gols">${listaGols(la, ga, 'casa')}${listaGols(lb, gb, 'fora')}</div>
+  ${disputa(j, A, B, ba, bb, pa, pb)}
+  ${j.o ? `<p class="obs">${esc(j.o).replace(/\n/g, '<br>')}</p>` : ''}
   <div class="extra">${[
     j.t && `<span>Técnico: <b>${esc(j.t)}</b></span>`,
     j.k && `<span>Goleiro: <b>${esc(j.k)}</b></span>`,
@@ -213,9 +244,34 @@ function cartao(j){
 </details>`;
 }
 
+// Revisão da temporada (dados/revisao.js): compara os jogos cadastrados com a RSSSF
+function conferir(ano){
+  const r = window.REVISAO?.[ano]; if (!r) return null;
+  const c = campanha(porAno[ano] || []);
+  const site = [c.J, c.V, c.E, c.D, c.GP, c.GC];
+  return {site, rsssf: r.rsssf, ok: !!r.rsssf && site.every((n, i) => n === r.rsssf[i]), notas: r.notas || []};
+}
+const camposCamp = ['jogos', 'vitórias', 'empates', 'derrotas', 'gols pró', 'gols contra'];
+function difTexto(x){
+  if (!x.rsssf) return 'sem número da RSSSF para comparar';
+  const d = x.site.map((n, i) => n - x.rsssf[i]).map((n, i) => n ? `${n > 0 ? '+' : ''}${n} ${camposCamp[i]}` : '').filter(Boolean);
+  return d.length ? d.join(', ') : 'igual';
+}
+function caixaRevisao(ano){
+  const x = conferir(ano); if (!x) return '';
+  const nObs = (porAno[ano] || []).filter(j => j.o).length;
+  return `<details class="revisao"><summary><span class="${x.ok ? 'ok' : 'dif'}">${x.ok ? '✔' : '⚠'}</span> Revisão ${ano}: ${x.ok ? 'confere com a RSSSF' : 'difere da RSSSF (' + esc(difTexto(x)) + ')'}${nObs ? ` · ${nObs} jogo${nObs > 1 ? 's' : ''} com observação` : ''}</summary>
+    <ul>${x.rsssf ? `<li>Site: ${x.site.slice(0,4).join('-')} · ${x.site[4]}–${x.site[5]} &nbsp;|&nbsp; RSSSF: ${x.rsssf.slice(0,4).join('-')} · ${x.rsssf[4]}–${x.rsssf[5]} <small>(J-V-E-D · gols)</small></li>` : ''}${x.notas.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+    <a href="#conferencia">Ver a conferência de todas as temporadas</a></details>`;
+}
+
 const mesesFechados = new Set(), mesesAbertos = new Set();   // escolhas de recolher/abrir feitas na tela
 function htmlJogos(vis){
-  if (!vis.length) return '<p class="vazio-lista">Nenhum jogo com esses filtros.</p>';
+  const caixa = !est.busca && est.escopo !== 'tudo' ? caixaRevisao(est.ano) : '';
+  if (!vis.length) return caixa + '<p class="vazio-lista">Nenhum jogo com esses filtros.</p>';
+  return caixa + htmlMeses(vis);
+}
+function htmlMeses(vis){
   let ord = est.recentes ? [...vis].reverse() : vis;
   const corte = (est.busca || est.escopo === 'tudo') && ord.length > est.mostrar;
   if (corte) ord = ord.slice(0, est.mostrar);
@@ -312,14 +368,23 @@ function atualizarCompeticoes(lista){
 }
 
 // No "Total": no lugar dos quadradinhos, uma etiqueta por temporada (clique para abrir o ano)
+// Começa com as temporadas mais recentes; o botão abre todas (a parte de cima da página cresce)
+const ANOS_FECHADO = 12;
+let anosAbertos = false;
 function resumoAnos(vis){
   if (est.busca) return '';
   const por = {};
   for (const j of vis) (por[j.ano] ??= []).push(j);
-  return Object.keys(por).sort((a,b) => b - a).map(a => {
-    const c = campanha(por[a]);
-    return `<button type="button" class="ano-res" data-ano="${a}" title="Abrir a temporada ${a}"><b>${a}</b> <span class="ved">${c.V}V ${c.E}E ${c.D}D · </span>${c.ap}%</button>`;
+  const lista = Object.keys(por).sort((a,b) => b - a);
+  const mostra = anosAbertos ? lista : lista.slice(0, ANOS_FECHADO);
+  const chips = mostra.map(a => {
+    const c = campanha(por[a]), r = conferir(a);
+    const marca = r ? `<span class="rev ${r.ok ? 'ok' : 'dif'}" title="${r.ok ? 'Confere com a RSSSF' : 'Difere da RSSSF: ' + esc(difTexto(r))}">${r.ok ? '✔' : '⚠'}</span>` : '';
+    return `<button type="button" class="ano-res" data-ano="${a}" title="Abrir a temporada ${a}"><b>${a}</b> <span class="ved">${c.V}V ${c.E}E ${c.D}D · </span>${c.ap}%${marca}</button>`;
   }).join('');
+  const bt = lista.length > ANOS_FECHADO
+    ? `<button type="button" class="ano-res mais-anos" aria-expanded="${anosAbertos}">${anosAbertos ? 'Mostrar menos ▴' : `Todas as ${lista.length} temporadas ▾`}</button>` : '';
+  return chips + bt;
 }
 
 function desenhar(){
@@ -337,6 +402,7 @@ function desenhar(){
   $('resumo').innerHTML = [[c.J,'jogos'],[c.V,'vitórias'],[c.E,'empates'],[c.D,'derrotas'],[`${c.GP.toLocaleString('pt-BR')}–${c.GC.toLocaleString('pt-BR')}`,'gols'],[c.ap + '%','aproveitamento']]
     .map(([n,l]) => `<div><span class="num">${typeof n === 'number' ? n.toLocaleString('pt-BR') : n}</span><small>${l}</small></div>`).join('');
   const cor = {V:'var(--v)',E:'#8b8580',D:'var(--red)',S:'#444'};
+  $('forma').classList.toggle('todos-anos', tudo);
   $('forma').innerHTML = tudo ? resumoAnos(vis) : vis.map(j => `<a href="#jogos" data-id="${esc(j.dom)}" style="background:${cor[j.res]}" title="${dataBR(j.d)} · ${esc(j.adv.curto)} ${j.res === 'S' ? '(sem placar)' : j.gp + '–' + j.gc}"></a>`).join('');
 
   for (const a of document.querySelectorAll('.abas a')) {
@@ -416,6 +482,7 @@ $('lista').addEventListener('click', e => {
 });
 // Clicar num quadradinho da sequência vai para a aba Jogos e abre o jogo
 $('forma').addEventListener('click', e => {
+  if (e.target.closest('.mais-anos')) { anosAbertos = !anosAbertos; desenhar(); return; }
   const ano = e.target.closest('.ano-res');
   if (ano) { est.ano = +ano.dataset.ano; est.escopo = 'ano'; limparBusca(); desenhar(); return; }
   const a = e.target.closest('a'); if (!a) return;
@@ -442,7 +509,7 @@ window.App = {
     if (d) { d.closest('.mes')?.classList.remove('fechado'); d.open = true; d.scrollIntoView({behavior:'smooth', block:'center'}); }
   },
   // Ferramentas para as outras abas e para o Arrumar dados
-  util: {esc, semAcento, dataBR, corComp, compBase, campanha, time, escudo, gol, MESES,
+  util: {esc, semAcento, dataBR, corComp, compBase, campanha, time, escudo, gol, MESES, conferir, difTexto, cartao,
     get est() { return est; }, get jogos() { return jogos; }, get anos() { return anos; }},
   nomes() {
     const conta = campo => { const c = {}; for (const j of jogos) for (const v of [].concat(campo(j))) if (v) c[v] = (c[v] || 0) + 1; return Object.keys(c).sort((a,b) => c[b] - c[a]); };

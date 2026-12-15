@@ -9,6 +9,8 @@ const LOCAL = 'spfc-jogos-local';
 const CACHE = 'spfc-nuvem-cache';
 const LIB = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js';
 const TABELA = 'jogos_spfc';
+const TAB_ESC = 'escudos_spfc';          // escudos enviados pelo site (supabase/escudos.sql)
+const ESC_LOCAL = 'spfc-escudos';
 const POR_VEZ = 500;
 
 const ler = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -46,6 +48,7 @@ const Banco = window.Banco = {
   nuvemVazia: false,
   alteradoLocal: false, // modo local: há alterações guardadas neste navegador
   erro: '',
+  escudos: {},          // escudos enviados pelo site: nome do time -> imagem (data:image/png...)
 
   // Quem está logado vê os botões de editar. Quem pode gravar de verdade é decidido pelo Supabase
   // (regra do supabase/jogos.sql), e o cadastro de contas novas fica desligado lá.
@@ -56,6 +59,7 @@ const Banco = window.Banco = {
     aoMudar = callback;
     const cfg = window.NUVEM || {};
     if (!cfg.url || !cfg.chave) {
+      this.escudos = ler(ESC_LOCAL) || {};
       const salvos = ler(LOCAL);
       this.alteradoLocal = !!salvos?.length;
       this.lista = salvos?.length ? salvos : (window.JOGOS || []).slice();
@@ -64,6 +68,7 @@ const Banco = window.Banco = {
     this.modo = 'nuvem';
     // Abre logo com a última cópia (ou com dados/jogos.js) e depois atualiza pela nuvem
     this.lista = ler(CACHE) || (window.JOGOS || []).slice();
+    this.escudos = ler(ESC_LOCAL) || {};
     aoMudar();
     try {
       await carregarLib();
@@ -96,7 +101,32 @@ const Banco = window.Banco = {
       gravar(CACHE, this.lista);
     } else this.lista = (window.JOGOS || []).slice();
     this.erro = '';
+    await this.lerEscudos();
     aoMudar();
+  },
+
+  // Escudos da nuvem. Se a tabela ainda não foi criada (supabase/escudos.sql), segue com a cópia guardada.
+  async lerEscudos() {
+    const {data, error} = await db.from(TAB_ESC).select('nome,img');
+    if (error) { this.semTabelaEscudos = true; return; }
+    this.semTabelaEscudos = false;
+    this.escudos = Object.fromEntries(data.map(r => [r.nome, r.img]));
+    gravar(ESC_LOCAL, this.escudos);
+  },
+
+  // Guarda (ou apaga, com img vazio) o escudo de um time para todos os jogos contra ele
+  async salvarEscudo(nome, img) {
+    if (!this.podeEditar()) throw new Error('entre na sua conta para editar');
+    if (this.modo === 'nuvem') {
+      if (this.semTabelaEscudos) throw new Error('crie a tabela de escudos no Supabase (arquivo supabase/escudos.sql)');
+      await naFila(async () => {
+        const r = img ? await db.from(TAB_ESC).upsert({nome, img, atualizado_em: new Date().toISOString()})
+                      : await db.from(TAB_ESC).delete().eq('nome', nome);
+        if (r.error) throw traduzir(r.error);
+      });
+    }
+    if (img) this.escudos[nome] = img; else delete this.escudos[nome];
+    if (!gravar(ESC_LOCAL, this.escudos) && this.modo === 'local') throw new Error('o navegador não tem mais espaço para guardar escudos');
   },
 
   // Insere ou atualiza um jogo
@@ -126,18 +156,33 @@ const Banco = window.Banco = {
     this.guardar();
   },
 
-  // Envia muitos jogos de uma vez (primeira carga ou planilha importada). Não apaga o que já existe.
-  async enviarTudo(lista, progresso = () => {}) {
+  // Jogos que já estão guardados nas temporadas do arquivo e que não vieram nele
+  sobrando(lista) {
+    const anos = new Set(lista.map(j => j.d.slice(0, 4))), ids = new Set(lista.map(j => j.id));
+    return this.lista.filter(j => anos.has(j.d.slice(0, 4)) && !ids.has(j.id));
+  },
+
+  // Envia muitos jogos de uma vez (primeira carga ou planilha importada).
+  // substituir = true: depois de enviar, apaga os jogos das mesmas temporadas que não estão no arquivo
+  // (assim um jogo que mudou de data não fica repetido). Sem isso, nada é apagado.
+  async enviarTudo(lista, progresso = () => {}, substituir = false) {
+    const velhos = substituir ? this.sobrando(lista).map(j => j.id) : [];
     if (this.modo === 'nuvem') {
       if (!this.dono) throw new Error('entre na sua conta para enviar');
+      const total = lista.length + velhos.length;
       for (let i = 0; i < lista.length; i += POR_VEZ) {
-        progresso(i, lista.length);
-        await naFila(async () => { const {error} = await db.from(TABELA).upsert(lista.slice(i, i + POR_VEZ).map(linha)); if (error) throw error; });
+        progresso(i, total);
+        await naFila(async () => { const {error} = await db.from(TABELA).upsert(lista.slice(i, i + POR_VEZ).map(linha)); if (error) throw traduzir(error); });
       }
-      progresso(lista.length, lista.length);
+      for (let i = 0; i < velhos.length; i += 200) {
+        progresso(lista.length + i, total);
+        await naFila(async () => { const {error} = await db.from(TABELA).delete().in('id', velhos.slice(i, i + 200)); if (error) throw traduzir(error); });
+      }
+      progresso(total, total);
       return this.atualizar();
     }
-    const porId = new Map(this.lista.map(j => [j.id, j]));
+    const fora = new Set(velhos);
+    const porId = new Map(this.lista.filter(j => !fora.has(j.id)).map(j => [j.id, j]));
     for (const j of lista) porId.set(j.id, j);
     this.lista = ordenar([...porId.values()]);
     this.guardar(); aoMudar();
